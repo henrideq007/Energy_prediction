@@ -3,55 +3,62 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-11-25 by agent (T11, PR #7)_
+_Last updated: 2026-12-02 by agent (PR #7 conflict resolution: main brought into `agent/T11-eda-price-regimes`)_
 
 ## Current phase
-**Phase 2 — Cleaning, validation & EDA: started.** EDA done (T11, PR #7, Needs review); 5 insights on the Notion
-Phase 2 page. Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 from ~2026-12-07).
+**Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30 still
+"Proposed (agent, T45)". Phase 2 EDA = T11, PR #7 (this branch; conflict with main resolved 2026-12-02).
+Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 from ~2026-12-07).
 
 ## What is true right now
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
   ENTSO-E `fc_*` (6PM run) are **baseline-only** (`tso_forecast`); `features.leakage_check()` rejects them.
-- Sources D-23..D-28 (see `docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo/THE daily (Oct 2021 →) + IMF monthly
-  proxy 2019 → Sep 2021 (35% of hours, flagged — do not call it "TTF" in analyses); `eua_carbon` = EEX + ETC ratio.
-  Candidate families (`nb_`, `unav_`, `xch_`, `fb_`, `cap_BE_`, `hydro_res_`, `elia_` other runs, `wfr_`, `cmd_`) stay
-  out of features until ablation (D-24).
+- Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo/THE daily (Oct 2021 →) + IMF monthly proxy
+  2019 → Sep 2021 (35% of hours, flagged — do not call it "TTF" in analyses); `eua_carbon` = EEX + ETC ratio.
 - Backtest after D-29 (Henri, run `20261122-1954-8772`, Nov 2025 → Oct 2026): price XGBoost MAE 17.99 €/MWh,
   rMAE 0.49 (naive_day 28.87); wind LightGBM 207 MW beats `tso_forecast` 244; solar/total `tso_forecast` still best
   (but 18:00 run = upper bound, T50).
-- **EDA (T11)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
+- **Candidate families (T45, on main, D-30 Proposed):** `features.candidate_features` + hard floors
+  `CANDIDATE_MIN_LAG_H`, config `candidate_features` (10 families), opt-in only (`backtest --candidates FAMILY ...`).
+  Lags: xch / nb actuals 48+168 h; nb forecasts, fb_BE, Elia week-ahead & latest day-ahead 24+168 h (until T53);
+  Elia measured 48+168 h; hydro_res 336 h; unav 0 h (BE NaN before 2022 + proxy `nuc_BE_gap_proxy_lag48`);
+  cap_BE, wfr, coal 0 h; AGSI 48 h; DST mask on 25-h autumn day. Default matrix unchanged; all families 77 candidate
+  cols, `leakage_check` empty. No model metrics yet (ablation = T56).
+- **EDA (T11, PR #7)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
   Candidate ablations (D-15): residual load × lagged gas, RES share, gas-level/regime feature.
+- pytest: 154 passed on `agent/T11-eda-price-regimes` after bringing in main (2026-12-02; main alone 130).
 - Data sharing: release `data-latest` (dataset + raw cache), refreshed weekly by `fetch-data.yml`.
   **Cloud caveat:** `python scripts/publish_data.py restore` fails in cloud sessions (`gh release download` →
-  GraphQL 403). Workaround until fixed: download assets via the REST endpoint
-  (`gh api repos/<owner>/<repo>/releases/assets/<id>` with `Accept: application/octet-stream`).
-- pytest: 85 passed on `agent/T11-eda-price-regimes`.
+  GraphQL). Workaround: `gh api -H 'Accept: application/octet-stream' repos/<owner>/<repo>/releases/assets/<id>` (T54).
 
 ## Open questions (Henri decides)
-- PR #7 questions: (1) backtest metrics split by sub-period (rising-gas Aug–Oct 2026 folds)? → task created;
-  (2) restore fix → task created; (3) Notion T52 back at "To do" although PR #6 merged — set Done?;
-  (4) 2026-06-24 19–21h BE prices 553 / 887 / 933 €/MWh (dataset max): cross-check?
-- Publication times unverified: Elia 11AM run, BE load forecast A65 (EDA residual load uses it — reviewer asks
-  to confirm < 11:00), neighbours' A65/A69/A71, THE, JAO. Log needs ~2 weeks (T53, earliest ~2026-12-07).
-- Elia 11AM run issued *at* 11:00 → likely "after cut-off" under strict D-16: cut-off = 11:11 live-job time, or
-  another run? (no decision proposed yet)
+- Notion: T45 and T52 still Needs review although PRs #8 and #6 are merged → Done?
+- D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
+  `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
+  (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
+- PR #7: 2026-06-24 19–21h BE prices 553 / 887 / 933 €/MWh (dataset max): cross-check?
+- Publication times unverified: Elia 11AM run, BE A65 load forecast (EDA residual load uses it), neighbours'
+  A65/A69/A71, THE, JAO (T53, earliest ~2026-12-07).
+- Elia 11AM run issued *at* 11:00 → cut-off 11:11 (live-job time) or another run? (no decision proposed yet)
 - `config.yaml` comment on `commodities.publication_lag_days` still says D-1 10:00 (should be 11:00).
-- BE nuclear outages before 2022 missing on ENTSO-E: proxy `cap_BE_nuclear − gen_nuclear` (lag ≥ 48 h) or
-  nuclear-aware models on 2022+ only?
+- Branch `agent/run-2026-11-30-nothing-to-do` (journals 2026-11-30 and 2026-12-02 + STATE) has no PR; it will
+  conflict on this file once #7 is merged — keep this version and add its journals.
 
-## Next tasks (mirror of Notion, highest priority first)
-1. [agent] T45 (Phase 3, To do): apply publication lags to candidate families (xch ≥ 24–48 h, hydro_res ≥ 1 week,
-   nb actuals ≥ 48 h) before ablation.
-2. [agent] Fix `publish_data.py restore` for cloud sessions (REST release-asset download) — Phase 1, Backlog, High.
-3. [agent] T53: analyse pubtimes log with `--summarise` at 11:00 and 11:11 (incl. A65), earliest ~2026-12-07.
-4. [agent] Backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Backlog, Medium.
-5. [agent] Ablations from EDA (D-15): residual load × lagged gas, RES share, gas regime.
-6. Henri: review PR #7; T52 status; AGSI+ key; EEX 2026 auction xlsx → `data/raw/eex/`.
+## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
+1. [agent] T54: fix `publish_data.py restore` for cloud sessions (REST asset download) — Phase 1, High; no decision.
+2. [agent] T56: ablation per candidate family (D-15) with `backtest --candidates` — Phase 3, High; needs D-30
+   accepted + answer on separate reports dir. Include the EDA candidates (residual load × lagged gas, RES share).
+3. [agent] T55: backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Medium.
+4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, earliest ~2026-12-07.
+5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
+6. Henri: merge PR #7; promote one task to To do; T45/T52 → Done; decide D-30 (+ ID clash); AGSI+ key; EEX 2026
+   auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-11-25 (scheduled, agent): T11 EDA — `eda.py` + `run_eda.py`, 85 tests green, reviewer APPROVE after gas-label
-fix. PR #7, task Needs review. Journal: `docs/agent/journal/2026-11-25.md`.
+2026-12-02 (interactive, on Henri's request): PR #7 was blocked by a conflict on this file; main brought into the
+T11 branch with `git pull origin main` (merge commit, no force-push), STATE combined. Earlier the same day:
+scheduled run, nothing to do (journal on `agent/run-2026-11-30-nothing-to-do`).
