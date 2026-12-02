@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-11-30 by agent (scheduled run, nothing to do)_
+_Last updated: 2026-12-02 by agent (scheduled run, nothing to do)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) merged to main via PR #8 on 2026-11-28;
@@ -28,14 +28,16 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
   cap_BE, wfr, coal 0 h; AGSI 48 h; DST mask on 25-h autumn day. Real data: default matrix byte-identical to `main`;
   all families 77 candidate cols, `leakage_check` empty. No model metrics yet (ablation = T56).
 - **EDA (T11, PR #7):** mean price 39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); H2 2026 rising-gas regime.
-- pytest: main green, 130 passed (2026-11-30; 85 on the T11 branch).
+- pytest: main green, 130 passed (2026-12-02, main d8f1d91; 85 on the T11 branch).
 - Data sharing: release `data-latest` (dataset + raw cache), refreshed weekly by `fetch-data.yml`.
   **Cloud caveat:** `python scripts/publish_data.py restore` fails in cloud sessions (2026-11-25 and 2026-11-27,
   `gh release download` → GraphQL). Workaround: `gh api -H 'Accept: application/octet-stream'
   repos/<owner>/<repo>/releases/assets/<id>`.
 
 ## Open questions (Henri decides)
-- Notion: set T45 → Done and T52 → Done (T52 delivered by PR #6, merged 2026-11-23, but listed as To do).
+- Notion: set T45 → Done and T52 → Done (both Needs review; PRs #8 and #6 merged 2026-11-28 / 2026-11-23).
+- Promote one Backlog agent task to To do — two nothing-to-do runs in a row (2026-11-30, 2026-12-02).
+- Branch `agent/run-2026-11-30-nothing-to-do` carries both nothing-to-do journals + STATE, no PR: merge it or ask for a PR.
 - D-30 / T45 (PR #8 merged): (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
   `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
   (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
@@ -49,11 +51,12 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
 2. [agent] T56: ablation per candidate family (D-15) with `backtest --candidates` — Phase 3, High; PR #8 merged,
    still needs D-30 accepted + answer on separate reports dir.
 3. [agent] T55: backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Medium.
-4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, earliest ~2026-12-07.
+4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, earliest ~2026-12-07
+   (5 days away).
 5. [agent] Low: `price_da_lag24` DST fix (needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (data-engineer).
 6. Henri: promote one task to To do; review PR #7; T45 → Done, T52 → Done; decide D-30 (+ ID clash); AGSI+ key
    (`AGSI_API_KEY`); EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-11-30 (scheduled, agent): nothing to do — only agent To-do task (T52) already delivered by PR #6, skipped.
-Review queue: PR #7 only. main green (130 passed). No PR. Journal: `docs/agent/journal/2026-11-30.md`.
+2026-12-02 (scheduled, agent): nothing to do (2nd in a row) — zero Owner=Agent tasks in To do. Review queue:
+PR #7 only. main d8f1d91 unchanged, green (130 passed). No PR. Journal: `docs/agent/journal/2026-12-02.md`.
