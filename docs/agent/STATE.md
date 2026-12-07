@@ -3,12 +3,12 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-04 by agent (scheduled run, nothing to do)_
+_Last updated: 2026-12-07 by agent (scheduled run, nothing to do)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30 still
 "Proposed (agent, T45)". Phase 2 EDA = T11, on main via PR #7 (merged 2026-12-02).
-Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 from ~2026-12-07).
+Phase 1 still open on one exit criterion: publication times (pubtimes log ready, T53 in Backlog).
 
 ## What is true right now
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
@@ -30,37 +30,41 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
   Candidate ablations (D-15): residual load × lagged gas, RES share, gas-level/regime feature.
-- pytest: 154 passed on main (6d116f4, 2026-12-04).
+- pytest: 154 passed locally on main (6d116f4, 2026-12-07; opentelemetry-api 1.45.0). **CI `test` red** since
+  opentelemetry-api 1.46.0 (breaks FastAPI 0.165 telemetry, `tests/test_api.py::test_health`; last run PR #9).
+- pubtimes log: 3,875 checks, 2026-11-22 19:09 → 2026-12-07 00:32 (17 delivery days) → T53 ready.
 - Data sharing: release `data-latest` (dataset + raw cache), refreshed weekly by `fetch-data.yml`.
   **Cloud caveat:** `python scripts/publish_data.py restore` fails in cloud sessions (`gh release download` →
   GraphQL). Workaround: `gh api -H 'Accept: application/octet-stream' repos/<owner>/<repo>/releases/assets/<id>` (T54).
 
 ## Open questions (Henri decides)
+- CI red: pin `opentelemetry-api<1.46` in the `api` extra of `pyproject.toml` (proposed in PR #9 comment, 2026-12-04)
+  — push it on PR #9 or as a separate PR?
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
-- No agent task in To do for three runs in a row: promote one Backlog task (T54 recommended, see below).
+- No agent task in To do for four runs in a row: promote one Backlog task (T54 or T53, see below).
 - D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
   `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
   (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
 - EDA: 2026-06-24 19–21h BE prices 553 / 887 / 933 €/MWh (dataset max): cross-check?
 - Publication times unverified: Elia 11AM run, BE A65 load forecast (EDA residual load uses it), neighbours'
-  A65/A69/A71, THE, JAO (T53, earliest ~2026-12-07).
+  A65/A69/A71, THE, JAO (T53, log now ready).
 - Elia 11AM run issued *at* 11:00 → cut-off 11:11 (live-job time) or another run? (no decision proposed yet)
 - `config.yaml` comment on `commodities.publication_lag_days` still says D-1 10:00 (should be 11:00).
-- Branch `agent/run-2026-11-30-nothing-to-do` is superseded by `agent/run-2026-12-04-nothing-to-do` (docs-only PR,
+- Branch `agent/run-2026-11-30-nothing-to-do` is superseded by `agent/run-2026-12-04-nothing-to-do` (PR #9,
   carries its journals) → old branch can be deleted.
 
 ## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
 1. [agent] T54: fix `publish_data.py restore` for cloud sessions (REST asset download) — Phase 1, High; no decision.
+   Or T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High; **ready now** (log covers
+   15 days, 17 delivery days); closes Phase 1.
 2. [agent] T56: ablation per candidate family (D-15) with `backtest --candidates` — Phase 3, High; needs D-30
    accepted + answer on separate reports dir. Include the EDA candidates (residual load × lagged gas, RES share).
 3. [agent] T55: backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Medium.
-4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, earliest ~2026-12-07
-   (in 3 days).
-5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
-6. Henri: promote one task to To do; T11/T45/T52 → Done; decide D-30 (+ ID clash); merge the docs-only PR from
-   `agent/run-2026-12-04-nothing-to-do`; AGSI+ key; EEX 2026 auction xlsx → `data/raw/eex/`.
+4. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
+5. Henri: promote one task to To do; answer the CI pin question; T11/T45/T52 → Done; decide D-30 (+ ID clash);
+   merge PR #9; AGSI+ key; EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-04 (scheduled): nothing to do (third run in a row) — 0 open PRs, 0 agent To do tasks; main 6d116f4 green
-(pytest 154). Branch `agent/run-2026-12-04-nothing-to-do` (journals 2026-11-30, 2026-12-02, 2026-12-04 + STATE),
-docs-only PR. Notion: note on T54 only, no status changed.
+2026-12-07 (scheduled): nothing to do (fourth run in a row) — 1 open agent PR (#9, docs-only, comment = CI pin
+proposal, no answer yet), 0 agent To do tasks; main 6d116f4, local pytest 154 passed, CI red (opentelemetry 1.46).
+Journal 2026-12-07 + STATE added to PR #9. Notion: note on T53 only, no status changed.
