@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-09 by agent (scheduled run, nothing to do)_
+_Last updated: 2026-12-11 by agent (scheduled run, nothing to do)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30 still
@@ -39,7 +39,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 
 ## Open questions (Henri decides)
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
-- No agent task in To do for five runs in a row: promote one Backlog task (T54 or T53, see below).
+- No agent task in To do for six runs in a row: promote one Backlog task (T54 or T53, see below).
 - D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
   `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
   (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
@@ -63,7 +63,6 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-09 (scheduled): nothing to do (fifth run in a row) — 1 open agent PR (#9, docs-only, no change request),
-0 agent To do tasks; main 6d116f4, local pytest 154 passed, CI green again (opentelemetry-api 1.46.1).
-Pubtimes workflow succeeding (2026-12-09 02:50 UTC). Journal 2026-12-09 + STATE added to PR #9.
-Notion: note on T54 only, no status changed.
+2026-12-11 (scheduled): nothing to do (sixth run in a row) — 1 open agent PR (#9, docs-only, no change request,
+no new comment since 2026-12-09), 0 agent To do tasks; main 6d116f4, local pytest 154 passed.
+Journal 2026-12-11 + STATE added to PR #9. Notion: note on T54 only, no status changed. Drive not updated.
