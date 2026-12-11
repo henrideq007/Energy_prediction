@@ -3,12 +3,12 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-02 by agent (PR #7 conflict resolution: main brought into `agent/T11-eda-price-regimes`)_
+_Last updated: 2026-12-11 by agent (scheduled run, nothing to do)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30 still
-"Proposed (agent, T45)". Phase 2 EDA = T11, PR #7 (this branch; conflict with main resolved 2026-12-02).
-Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 from ~2026-12-07).
+"Proposed (agent, T45)". Phase 2 EDA = T11, on main via PR #7 (merged 2026-12-02).
+Phase 1 still open on one exit criterion: publication times (pubtimes log ready, T53 in Backlog).
 
 ## What is true right now
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
@@ -26,39 +26,43 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
   Elia measured 48+168 h; hydro_res 336 h; unav 0 h (BE NaN before 2022 + proxy `nuc_BE_gap_proxy_lag48`);
   cap_BE, wfr, coal 0 h; AGSI 48 h; DST mask on 25-h autumn day. Default matrix unchanged; all families 77 candidate
   cols, `leakage_check` empty. No model metrics yet (ablation = T56).
-- **EDA (T11, PR #7)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
+- **EDA (T11, on main)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
   Candidate ablations (D-15): residual load × lagged gas, RES share, gas-level/regime feature.
-- pytest: 154 passed on `agent/T11-eda-price-regimes` after bringing in main (2026-12-02; main alone 130).
+- pytest: 154 passed locally on main (6d116f4, 2026-12-09). CI `test` **green again** on PR #9 (154 passed):
+  fastapi 0.165.2 + opentelemetry-api 1.46.1 fixed the 1.46.0 incompatibility → no pin needed.
+- pubtimes log: 3,875 checks, 2026-11-22 19:09 → 2026-12-07 00:32 (17 delivery days) → T53 ready.
 - Data sharing: release `data-latest` (dataset + raw cache), refreshed weekly by `fetch-data.yml`.
   **Cloud caveat:** `python scripts/publish_data.py restore` fails in cloud sessions (`gh release download` →
   GraphQL). Workaround: `gh api -H 'Accept: application/octet-stream' repos/<owner>/<repo>/releases/assets/<id>` (T54).
 
 ## Open questions (Henri decides)
-- Notion: T45 and T52 still Needs review although PRs #8 and #6 are merged → Done?
+- Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
+- No agent task in To do for six runs in a row: promote one Backlog task (T54 or T53, see below).
 - D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
   `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
   (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
-- PR #7: 2026-06-24 19–21h BE prices 553 / 887 / 933 €/MWh (dataset max): cross-check?
+- EDA: 2026-06-24 19–21h BE prices 553 / 887 / 933 €/MWh (dataset max): cross-check?
 - Publication times unverified: Elia 11AM run, BE A65 load forecast (EDA residual load uses it), neighbours'
-  A65/A69/A71, THE, JAO (T53, earliest ~2026-12-07).
+  A65/A69/A71, THE, JAO (T53, log now ready).
 - Elia 11AM run issued *at* 11:00 → cut-off 11:11 (live-job time) or another run? (no decision proposed yet)
 - `config.yaml` comment on `commodities.publication_lag_days` still says D-1 10:00 (should be 11:00).
-- Branch `agent/run-2026-11-30-nothing-to-do` (journals 2026-11-30 and 2026-12-02 + STATE) has no PR; it will
-  conflict on this file once #7 is merged — keep this version and add its journals.
+- Branch `agent/run-2026-11-30-nothing-to-do` is superseded by `agent/run-2026-12-04-nothing-to-do` (PR #9,
+  carries its journals) → old branch can be deleted.
 
 ## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
 1. [agent] T54: fix `publish_data.py restore` for cloud sessions (REST asset download) — Phase 1, High; no decision.
+   Or T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High; **ready now** (log covers
+   15 days, 17 delivery days); closes Phase 1.
 2. [agent] T56: ablation per candidate family (D-15) with `backtest --candidates` — Phase 3, High; needs D-30
    accepted + answer on separate reports dir. Include the EDA candidates (residual load × lagged gas, RES share).
 3. [agent] T55: backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Medium.
-4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, earliest ~2026-12-07.
-5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
-6. Henri: merge PR #7; promote one task to To do; T45/T52 → Done; decide D-30 (+ ID clash); AGSI+ key; EEX 2026
-   auction xlsx → `data/raw/eex/`.
+4. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
+5. Henri: promote one task to To do; T11/T45/T52 → Done; decide D-30 (+ ID clash); merge PR #9; AGSI+ key;
+   EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-02 (interactive, on Henri's request): PR #7 was blocked by a conflict on this file; main brought into the
-T11 branch with `git pull origin main` (merge commit, no force-push), STATE combined. Earlier the same day:
-scheduled run, nothing to do (journal on `agent/run-2026-11-30-nothing-to-do`).
+2026-12-11 (scheduled): nothing to do (sixth run in a row) — 1 open agent PR (#9, docs-only, no change request,
+no new comment since 2026-12-09), 0 agent To do tasks; main 6d116f4, local pytest 154 passed.
+Journal 2026-12-11 + STATE added to PR #9. Notion: note on T54 only, no status changed. Drive not updated.
