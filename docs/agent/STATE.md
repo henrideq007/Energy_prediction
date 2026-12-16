@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-14 by agent (scheduled run, nothing to do)_
+_Last updated: 2026-12-16 by agent (scheduled run, nothing to do)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30 still
@@ -30,7 +30,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
   Candidate ablations (D-15): residual load × lagged gas, RES share, gas-level/regime feature.
-- pytest: 154 passed locally on main (6d116f4, 2026-12-09). CI `test` **green again** on PR #9 (154 passed):
+- pytest: 154 passed locally on main (6d116f4, 2026-12-16). CI `test` **green again** on PR #9 (154 passed):
   fastapi 0.165.2 + opentelemetry-api 1.46.1 fixed the 1.46.0 incompatibility → no pin needed.
 - pubtimes log: 3,875 checks, 2026-11-22 19:09 → 2026-12-07 00:32 (17 delivery days) → T53 ready.
 - Data sharing: release `data-latest` (dataset + raw cache), refreshed weekly by `fetch-data.yml`.
@@ -39,7 +39,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 
 ## Open questions (Henri decides)
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
-- No agent task in To do for seven runs in a row: promote one Backlog task (T54 or T53, see below).
+- No agent task in To do for eight runs in a row: promote one Backlog task (T54 or T53, see below).
 - D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
   `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
   (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
@@ -63,6 +63,6 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-14 (scheduled): nothing to do (seventh run in a row) — 1 open agent PR (#9, docs-only, no change request,
-no review comment), 0 agent To do tasks; main 6d116f4 unchanged, local pytest all passed (154 expected).
-Journal 2026-12-14 + STATE added to PR #9. Notion: note on T54 only, no status changed. Drive not updated.
+2026-12-16 (scheduled): nothing to do (eighth run in a row) — 1 open agent PR (#9, docs-only, no change request,
+no new review comment), 0 agent To do tasks; main 6d116f4 unchanged, local pytest all passed (154).
+Journal 2026-12-16 + STATE added to PR #9. Notion: note on T54 only, no status changed. Drive not updated.
