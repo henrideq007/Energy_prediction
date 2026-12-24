@@ -37,8 +37,9 @@ lag 0 keeps `<col>`. `features.CANDIDATE_MIN_LAG_H` is a hard floor, independent
 lag raises an error and `leakage_check()` flags any candidate column without its lag. Lagged candidate
 values whose source hour t−h is not on a local date strictly before the delivery day are set to NaN (DST,
 see below). Neighbour, Elia week-ahead, AGSI and JAO
-publication times are not verified yet (T53), hence the conservative choices. Status of every family:
-**candidate — awaiting ablation (D-15)**.
+publication times are not verified yet (T53), hence the conservative choices (D-30, accepted 2026-12-24).
+Status: **tested one by one on the price model (T56), none in the default matrix yet** — results and verdicts in
+[`reports/ablation/README.md`](../reports/ablation/README.md); adoption of `nb_fc` + `elia_live` = D-33 (Proposed).
 
 | Family | Columns | Lags (h) | Rationale |
 |---|---|---|---|
@@ -51,6 +52,7 @@ publication times are not verified yet (T53), hence the conservative choices. St
 | `hydro_res` | `hydro_res_FR_mwh`, `hydro_res_CH_mwh` | 336 | weekly, see below |
 | `wfr` | `wfr_<city>_temperature_2m` | 0 | weather, same treatment as `w_*` (same ERA5 optimism) |
 | `elia_other` | `elia_*_weekaheadforecast` / `elia_*_dayaheadforecast` / `elia_*_measured` | 24 / 24 / 48, 168 | week-ahead: publication time unverified (D-16) → same-time pending T53/verification; latest DA run published after 11:00; measured = actuals |
+| `elia_live` | `elia_other` without `elia_solar_weekaheadforecast` | as `elia_other` | that run stopped on 2026-10-25 (ods032 closed), so a live model cannot use it (T56) |
 | `cmd` | `cmd_coal_api2` / `cmd_gas_storage_eu_pct` (AGSI, only with `AGSI_API_KEY`) | 0 / 48 | coal: closes already shifted by `commodities.publication_lag_days` (D-2 close), history ends Jan 2026. AGSI: gas day X is published ~18:00 CET on X+1 and revised later, but stamped X+2 00:00 UTC → lag 0 would use D-2 (published after the issue time) → lag 48 (floor 48) |
 | — | `flag_*` | never | data-quality flags, never a feature |
 
