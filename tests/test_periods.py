@@ -28,6 +28,12 @@ def test_period_starts_at_local_midnight():
     assert period_labels(summer, PERIODS, TZ).tolist() == ["a", "b"]
 
 
+def test_last_period_can_have_an_end():
+    labels = period_labels(_preds().index, [PERIODS[0], {**PERIODS[1], "end": "2026-04-02"}], TZ)
+    assert (labels == "b").sum() == 24
+    assert labels.iloc[-1] is None
+
+
 def test_unsorted_periods_are_refused():
     with pytest.raises(ValueError, match="sorted"):
         period_labels(_preds().index, PERIODS[::-1], TZ)
@@ -62,7 +68,9 @@ def test_backtest_writes_the_split_and_saved_run_rebuilds_it(cfg, tmp_path):
                  models=["naive_day", "seasonal_naive_week"], data_tag="synthetic")
     written = pd.read_csv(tmp_path / CSV_NAME)
     folds = pd.read_csv(tmp_path / "backtest_fold_metrics.csv")
-    assert written["MAE"].tolist() == pytest.approx(folds.sort_values(["fold", "model"])["MAE"].tolist())
+    assert written["period"].unique().tolist() == ["jul", "aug", "2025-07", "2025-08"]
+    expected = folds.sort_values(["fold", "model"])["MAE"].tolist()
+    assert written["MAE"].tolist() == pytest.approx(expected * 2)   # each test period is one month
     pd.testing.assert_frame_equal(split_saved_run(cfg), written)
 
     p = tmp_path / "predictions_price_da.parquet"

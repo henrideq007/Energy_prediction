@@ -24,7 +24,7 @@ from energy_forecast.features import leakage_check, make_xy, with_baseline_colum
 from energy_forecast.metrics import all_metrics
 from energy_forecast.models import get_model
 from energy_forecast.periods import CSV_NAME as PERIOD_CSV
-from energy_forecast.periods import period_metrics
+from energy_forecast.periods import period_table
 from energy_forecast.split import walk_forward
 
 log = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
                                "seconds": round(time.time() - t0, 1), **m})
             log.info("%-10s %-20s MAE=%.2f rMAE=%.3f", target, name, m["MAE"], m.get("rMAE", float("nan")))
         preds.dropna(subset=[c for c in preds.columns if c != "y"], how="all").to_parquet(reports / f"predictions_{target}.parquet")
-        by_period = period_metrics(preds, bt.get("periods") or [], tz, X[naive_col] if naive_col in X else None)
+        by_period = period_table(preds, bt.get("periods") or [], tz, X[naive_col] if naive_col in X else None)
         by_period.insert(0, "target", target)
         by_period.insert(0, "run_id", run_id)
         period_tables.append(by_period)
@@ -96,6 +96,8 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
     periods_df = pd.concat(period_tables, ignore_index=True)
     if not periods_df.empty:
         periods_df.to_csv(reports / PERIOD_CSV, index=False)
+    else:
+        (reports / PERIOD_CSV).unlink(missing_ok=True)   # never leave the split of an older run
     (reports / "leaderboard.md").write_text(_board_md(board, run_id, data_tag, candidate_families), encoding="utf-8")
     extra = {"candidates": list(candidate_families)} if candidate_families else {}
     with open(reports / "experiments.jsonl", "a", encoding="utf-8") as f:

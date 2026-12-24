@@ -150,8 +150,8 @@ split:
     refit_every_fold: true
     periods:                       # T55: metrics also split by market period (reporting only, whole local months)
       - {name: calm_winter, start: "2025-11-01"}      # monthly gas 29-36 EUR/MWh, almost no negative prices
-      - {name: spring_negative, start: "2026-03-01"}  # gas 45-51, 2-14% negative hours a month, BE nuclear at 0 from April
-      - {name: rising_gas, start: "2026-07-01"}       # H2 2026: gas 52 -> 84, price 109 -> 174
+      - {name: spring_negative, start: "2026-03-01"}  # gas 45-51, 2-14% negative hours a month, BE nuclear at 0 from 5 April (back in October)
+      - {name: rising_gas, start: "2026-07-01", end: "2026-11-01"}  # H2 2026: gas 52 -> 84, price 109 -> 174
 
 models:
   price: [naive_day, seasonal_naive_week, ridge, random_forest, lightgbm, xgboost]

@@ -24,14 +24,17 @@ NAIVE = "seasonal_naive_week"
 
 
 def period_labels(index: pd.DatetimeIndex, periods: Sequence[dict], tz: str) -> pd.Series:
-    """Period name of each hour. A period runs from its local `start` date to the start of the next one;
-    hours before the first period get NaN."""
+    """Period name of each hour. A period runs from its local `start` date to the start of the next one,
+    the last one to its optional `end`; hours outside every period get None."""
     starts = [pd.Timestamp(p["start"]).tz_localize(tz) for p in periods]
     if any(a >= b for a, b in zip(starts, starts[1:])):
         raise ValueError("split.backtest.periods must be sorted by strictly increasing start date")
     names = np.array([p["name"] for p in periods] + [None], dtype=object)
     pos = pd.DatetimeIndex(starts).tz_convert("UTC").searchsorted(index.tz_convert("UTC"), side="right") - 1
-    return pd.Series(names[pos], index=index, dtype=object)   # pos -1 -> None
+    labels = pd.Series(names[pos], index=index, dtype=object)   # pos -1 -> None
+    if periods[-1].get("end"):
+        labels[index >= pd.Timestamp(periods[-1]["end"]).tz_localize(tz)] = None
+    return labels
 
 
 def period_metrics(preds: pd.DataFrame, periods: Sequence[dict], tz: str,
@@ -61,6 +64,21 @@ def period_metrics(preds: pd.DataFrame, periods: Sequence[dict], tz: str,
     return pd.DataFrame(rows)
 
 
+def period_table(preds: pd.DataFrame, periods: Sequence[dict], tz: str,
+                 y_naive: pd.Series | None = None) -> pd.DataFrame:
+    """`period_metrics` for the market periods, then for each local month (period = "2026-10").
+
+    A period average can hide months of opposite bias. Empty when no prediction falls in a period.
+    """
+    table = period_metrics(preds, periods, tz, y_naive)
+    if table.empty:
+        return table
+    covered = preds[period_labels(preds.index, periods, tz).notna()]
+    months = sorted(set(covered.index.tz_convert(tz).strftime("%Y-%m")))
+    monthly = period_metrics(covered, [{"name": m, "start": f"{m}-01"} for m in months], tz, y_naive)
+    return pd.concat([table, monthly], ignore_index=True)
+
+
 def split_saved_run(cfg: Config) -> pd.DataFrame:
     """Rebuild the period split from the saved predictions of the last backtest, without refitting.
 
@@ -78,7 +96,9 @@ def split_saved_run(cfg: Config) -> pd.DataFrame:
             found = (preds[r.model] - preds["y"]).abs().mean() if r.model in preds else np.nan
             if not np.isclose(found, r.MAE, rtol=1e-6):
                 raise ValueError(f"{path.name} is not from run {r.run_id}: {r.model} MAE {found:.4f}, recorded {r.MAE:.4f}")
-        t = period_metrics(preds, cfg["split"]["backtest"].get("periods") or [], cfg.tz)
+        t = period_table(preds, cfg["split"]["backtest"].get("periods") or [], cfg.tz)
+        if t.empty:
+            raise ValueError("No prediction falls in split.backtest.periods: update them in config.yaml")
         t.insert(0, "target", target)
         t.insert(0, "run_id", g["run_id"].iloc[0])
         out.append(t)
