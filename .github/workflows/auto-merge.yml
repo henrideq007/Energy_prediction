@@ -2,14 +2,16 @@ name: Auto-merge
 
 # Merges Claude's pull requests once the tests pass, so that work goes on while Henri is away.
 #
-# pick   chooses the oldest pull request that may merge (rules: scripts/auto_merge.py)
-# test   merges it into the current main on the runner and runs pytest on the result. CI tested it
-#        against main as it was then; another pull request may have merged since. Read-only token,
-#        because this job runs the pull request's code.
-# finish merges on GitHub, or says on the pull request why not. Never runs the pull request's code.
+# pick         chooses the oldest pull request that may merge (rules: scripts/auto_merge.py)
+# test-merged  merges it into the current main on the runner and runs pytest on the result. CI tested it
+#              against main as it was then; another pull request may have merged since. Read-only token,
+#              because this job runs the pull request's code.
+# finish       merges on GitHub, or says on the pull request why not. Never runs the pull request's code.
 #
 # Each run handles one pull request, then starts the next run. All jobs use main's copy of the rules,
 # so a pull request cannot change the rules that apply to it.
+# CI does not run again on main after an automatic merge (GitHub starts nothing for the workflow's own
+# token); the merged result was tested here just before.
 # To hold a pull request back: make it a draft, or add the label "hold".
 # To stop everything: Actions > Auto-merge > ... > Disable workflow.
 
@@ -50,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/auto_merge.py pick
 
-  test:
+  test-merged:                    # not "test": that name is how the rules recognise CI
     needs: pick
     if: needs.pick.outputs.number != ''
     runs-on: ubuntu-latest
@@ -84,14 +86,13 @@ jobs:
       - run: pytest
 
   finish:
-    needs: [pick, test]
+    needs: [pick, test-merged]
     if: ${{ !cancelled() && needs.pick.outputs.number != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
-      checks: read
       statuses: write
       actions: write              # to start the next run
     steps:
@@ -104,7 +105,7 @@ jobs:
           NUMBER: ${{ needs.pick.outputs.number }}
           HEAD: ${{ needs.pick.outputs.head }}
           BASE: ${{ needs.pick.outputs.base }}
-          RESULT: ${{ needs.test.outputs.conflict == 'true' && 'conflict' || needs.test.result }}
+          RESULT: ${{ needs.test-merged.outputs.conflict == 'true' && 'conflict' || needs.test-merged.result }}
         run: python3 scripts/auto_merge.py finish
       - env:
           GH_TOKEN: ${{ github.token }}

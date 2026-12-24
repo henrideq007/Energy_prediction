@@ -72,7 +72,7 @@ VS Code: open the folder, accept the recommended extensions, select the `.venv` 
 | Merge of Claude's tested pull requests | `.github/workflows/auto-merge.yml` | after each CI run |
 | Project development (one Notion task → one PR) | Claude Code agents: `CLAUDE.md`, `.claude/agents/`, `.claude/skills/next-task`, rules in `docs/agent/RUNBOOK.md` | nightly scheduled task ([`docs/agent/SCHEDULED_TASK.md`](docs/agent/SCHEDULED_TASK.md)) |
 
-Every change arrives as a pull request. Agents never merge by hand: `auto-merge.yml` merges their pull requests once the tests pass on top of the current `main`. It leaves to Henri those that change the agents' rules or workflows, `config/config.yaml`, or add a decision still marked Proposed. A draft or the label `hold` also keeps a pull request waiting.
+Every change arrives as a pull request. Agents never merge by hand: `auto-merge.yml` merges their pull requests once the tests pass on top of the current `main`. It leaves to Henri those that change the agents' rules or workflows, `config/config.yaml` or `docs/DECISIONS.md`. A draft or the label `hold` also keeps a pull request waiting.
 
 ## Repository layout
 

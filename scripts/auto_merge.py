@@ -3,7 +3,7 @@
 A pull request merges on its own when it is Claude's (branch claude/* or agent/* of this repository,
 opened with Henri's account), targets main, is not a draft, has no "hold" label, and passed CI.
 It waits for Henri when it changes the rules agents work under, the parameters in config.yaml, or
-adds a decision still marked Proposed: see `hold_reason`.
+the decision log (only Henri accepts a decision): see `hold_reason`.
 """
 
 from __future__ import annotations
@@ -18,13 +18,12 @@ log = logging.getLogger("auto_merge")
 
 BRANCH_PREFIXES = ("claude/", "agent/")
 HOLD_LABEL = "hold"
-CI_CHECK = "test"
+CI_CHECK = "test"  # job name in ci.yml; no job of auto-merge.yml may share it
 STATUS = "auto-merge"
 MAX_FILES = 3000  # GitHub lists no more files than this for one pull request
-PROTECTED = (".github/", ".claude/", "CLAUDE.md", "docs/agent/RUNBOOK.md", "docs/agent/SCHEDULED_TASK.md",
-             "scripts/auto_merge.py")
-CONFIG = "config/config.yaml"
-DECISIONS = "docs/DECISIONS.md"
+PROTECTED = (".github/", ".claude/", ".mcp.json", "docs/agent/RUNBOOK.md", "docs/agent/SCHEDULED_TASK.md",
+             "scripts/auto_merge.py", "config/config.yaml", "docs/DECISIONS.md")
+AGENT_INSTRUCTIONS = ("CLAUDE.md", "CLAUDE.local.md")  # read by agents in any folder
 FAILURES = {
     "conflict": "Conflicts with main",
     "failure": "Tests fail once merged with main",
@@ -43,7 +42,7 @@ def is_candidate(pr: dict, owner: str) -> bool:
         and head["repo"]["full_name"] == pr["base"]["repo"]["full_name"]
         and head["ref"].startswith(BRANCH_PREFIXES)
         and pr["user"]["login"].lower() == owner.lower()
-        and HOLD_LABEL not in {label["name"] for label in pr["labels"]}
+        and HOLD_LABEL not in {label["name"].lower() for label in pr["labels"]}
     )
 
 
@@ -59,16 +58,8 @@ def hold_reason(files: list[dict]) -> str | None:
         return "too many files to check"
     for f in files:
         for path in (f["filename"], f.get("previous_filename") or ""):
-            if path.startswith(PROTECTED):
+            if path.startswith(PROTECTED) or path.rsplit("/", 1)[-1] in AGENT_INSTRUCTIONS:
                 return f"changes {path}"
-            if path == CONFIG:
-                return f"changes parameters in {path}"
-        if f["filename"] == DECISIONS:
-            if "patch" not in f:
-                return f"{DECISIONS} change is too large to check"
-            added = [line for line in f["patch"].splitlines() if line.startswith("+")]
-            if any("Proposed" in line for line in added):
-                return "adds a decision still marked Proposed"
     return None
 
 
@@ -169,6 +160,8 @@ def finish() -> None:
     try:
         gh(f"pulls/{number}/merge", "PUT", sha=head, merge_method="merge")
     except subprocess.CalledProcessError:
+        if gh(f"pulls/{number}")["merged"]:  # merged, but the answer was lost
+            return
         report_failure(number, head, base, "refused")
         return
     set_status(head, "success", "Merged automatically")

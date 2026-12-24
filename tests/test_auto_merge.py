@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 spec = importlib.util.spec_from_file_location(
     "auto_merge", Path(__file__).resolve().parents[1] / "scripts" / "auto_merge.py")
@@ -15,7 +16,7 @@ spec.loader.exec_module(am)
 REPO = "owner/repo"
 HEAD, BASE = "a" * 40, "b" * 40
 PR = {
-    "number": 7, "state": "open", "draft": False, "labels": [], "user": {"login": "owner"},
+    "number": 7, "state": "open", "merged": False, "draft": False, "labels": [], "user": {"login": "owner"},
     "base": {"ref": "main", "repo": {"full_name": REPO}},
     "head": {"ref": "claude/x", "sha": HEAD, "repo": {"full_name": REPO}},
 }
@@ -40,6 +41,7 @@ def test_claude_pull_request_is_a_candidate():
     {"state": "closed"},
     {"draft": True},
     {"labels": [{"name": "hold"}]},
+    {"labels": [{"name": "Hold"}]},
     {"user__login": "stranger"},
     {"base__ref": "other"},
     {"head__ref": "feature/x"},
@@ -75,8 +77,8 @@ def test_ci_passed(runs, passed):
     ({"filename": "docs/agent/RUNBOOK.md"}, True),
     ({"filename": "scripts/auto_merge.py"}, True),
     ({"filename": "config/config.yaml"}, True),
-    ({"filename": "docs/DECISIONS.md", "patch": "@@\n+| D-33 | **Proposed (agent)** |"}, True),
-    ({"filename": "docs/DECISIONS.md", "patch": "@@\n-| D-33 | **Proposed** |\n+| D-33 | **Accepted** |"}, False),
+    ({"filename": "src/CLAUDE.md"}, True),
+    ({"filename": ".mcp.json"}, True),
     ({"filename": "docs/DECISIONS.md"}, True),
 ])
 def test_hold_reason(file, held):
@@ -97,7 +99,7 @@ def test_failed_pull_request_is_retried_only_when_main_moves():
 @pytest.fixture
 def github(monkeypatch):
     """Fake GitHub: records writes; `state` can be changed by a test."""
-    state = {"pr": PR, "main": BASE, "statuses": [], "merge_error": False, "writes": []}
+    state = {"pr": PR, "main": BASE, "statuses": [], "merge_error": False, "open": [], "files": {}, "writes": []}
 
     def fake(path, method="GET", **fields):
         if method != "GET":
@@ -107,7 +109,16 @@ def github(monkeypatch):
             return {}
         if path.startswith("git/ref"):
             return {"object": {"sha": state["main"]}}
-        return state["statuses"] if "/statuses" in path else state["pr"]
+        if path.startswith("pulls?"):
+            return state["open"]
+        if "/files" in path:
+            return state["files"].get(path.split("/")[1], [])
+        if "/check-runs" in path:
+            return {"check_runs": [check(1, "success")]}
+        if "/statuses" in path:
+            sha = path.split("/")[1]
+            return state["statuses"] if sha == HEAD else []
+        return state["pr"]
 
     monkeypatch.setattr(am, "gh", fake)
     for key, value in {"NUMBER": "7", "HEAD": HEAD, "BASE": BASE, "RESULT": "success",
@@ -152,3 +163,42 @@ def test_refused_merge_is_reported(github):
     github["merge_error"] = True
     am.finish()
     assert written(github) == ["pulls/7/merge", f"statuses/{HEAD}", "issues/7/comments"]
+
+
+def test_lost_merge_answer_is_not_reported_as_a_failure(github):
+    github["merge_error"] = True
+    github["pr"] = pr_with(merged=True)
+    am.finish()
+    assert written(github) == ["pulls/7/merge"]
+
+
+@pytest.fixture
+def output(monkeypatch, tmp_path):
+    path = tmp_path / "output"
+    path.touch()
+    monkeypatch.setenv("GITHUB_OUTPUT", str(path))
+    return path
+
+
+def test_pick_skips_held_and_failed_pull_requests(github, output):
+    held, failed, ready = pr_with(number=1, head__sha="1" * 40), PR, pr_with(number=9, head__sha="9" * 40)
+    github["open"] = [held, failed, ready]
+    github["files"] = {"1": [{"filename": "config/config.yaml"}]}
+    github["statuses"] = [{"context": "auto-merge", "state": "failure", "description": f"x ({BASE[:7]})"}]
+    am.pick()
+    assert output.read_text() == f"number=9\nhead={'9' * 40}\nbase={BASE}\n"
+    assert written(github) == [f"statuses/{'1' * 40}"]
+
+
+def test_pick_marks_a_held_pull_request_once(github, output):
+    github["open"] = [PR]
+    github["files"] = {"7": [{"filename": "docs/DECISIONS.md"}]}
+    github["statuses"] = [{"context": "auto-merge", "state": "pending", "description": "Waits for Henri"}]
+    am.pick()
+    assert output.read_text() == "" and github["writes"] == []
+
+
+def test_no_auto_merge_job_is_named_like_the_ci_check():
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    assert am.CI_CHECK in yaml.safe_load((workflows / "ci.yml").read_text())["jobs"]
+    assert am.CI_CHECK not in yaml.safe_load((workflows / "auto-merge.yml").read_text())["jobs"]
