@@ -15,6 +15,7 @@ workflow token is used (GH_TOKEN).
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ CACHE_DIRS = ["data/raw", "data/external"]
 ARCHIVE = ROOT / "data" / "processed" / "raw-cache.tar.gz"
 DATASET_FILES = ["data/processed/dataset.parquet", "data/processed/dataset_clean.parquet",
                  "reports/validation_report.md", "reports/data_coverage.md"]
+RESTORE_FILES = [ARCHIVE.name, "dataset.parquet", "dataset_clean.parquet"]
 MAX_ASSET_BYTES = 2 * 1024**3  # GitHub release asset limit
 NOTES = ("Data cache shared by the laptop, GitHub Actions (fetch-data.yml) and the cloud agents. "
          "Sources: ENTSO-E Transparency Platform, Open-Meteo, Elia Open Data, JAO, THE, EEX, Yahoo Finance. "
@@ -92,14 +94,43 @@ def publish(dry_run: bool = False) -> None:
     print(f"Uploaded {len(files)} files to release {TAG}.")
 
 
+def release_assets(tag: str = TAG) -> dict[str, int]:
+    """{asset name: asset id} of a release, over the REST API. Empty if the release cannot be read.
+
+    REST only: `gh release download` goes through GraphQL, which cloud agent sessions refuse (T54).
+    gh fills {owner}/{repo} from the git remote (or GH_REPO).
+    """
+    r = _gh("api", f"repos/{{owner}}/{{repo}}/releases/tags/{tag}", check=False)
+    if r.returncode != 0:
+        print(f"Cannot read release {tag}: {(r.stderr or '').strip()}")
+        return {}
+    return {a["name"]: a["id"] for a in json.loads(r.stdout)["assets"]}
+
+
+def download_asset(asset_id: int, dest: Path) -> bool:
+    """Stream one release asset to `dest`; an existing file is only replaced by a complete download."""
+    part = dest.with_name(dest.name + ".part")
+    with open(part, "wb") as f:
+        r = subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream",
+                            f"repos/{{owner}}/{{repo}}/releases/assets/{asset_id}"],
+                           cwd=ROOT, stdout=f, stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        print(f"Download of {dest.name} failed: {r.stderr.decode(errors='replace').strip()}")
+        part.unlink(missing_ok=True)
+        return False
+    part.replace(dest)
+    return True
+
+
 def restore(require: bool = False) -> None:
     dest = ROOT / "data" / "processed"
     dest.mkdir(parents=True, exist_ok=True)
-    r = _gh("release", "download", TAG, "-D", str(dest), "--clobber",
-            "-p", ARCHIVE.name, "-p", "dataset.parquet", "-p", "dataset_clean.parquet", check=False)
-    if r.returncode != 0 or not ARCHIVE.exists():
-        msg = (f"Release {TAG} or its cache archive is missing — bootstrap it from the laptop with "
-               "`python scripts/publish_data.py publish`.")
+    assets = release_assets()
+    wanted = [n for n in RESTORE_FILES if n in assets]
+    ok = ARCHIVE.name in wanted and all([download_asset(assets[n], dest / n) for n in wanted])
+    if not ok:
+        msg = (f"Release {TAG} or its cache archive is missing or could not be downloaded — if it does not exist "
+               "yet, bootstrap it from the laptop with `python scripts/publish_data.py publish`.")
         if require:
             sys.exit(msg)
         print(msg)
