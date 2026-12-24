@@ -48,7 +48,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 
 ## Open questions (Henri decides)
 - D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?
-- `daily-forecast.yml`: start it like `publication-times.yml` (hourly request, wait for 11:00) and add `set -o pipefail`?
+- `daily-forecast.yml` (changed with Henri's approval, 2026-12-24): hourly request, waits for 11:11, retries at 11:26 and
+  11:41. Still off: set `DAILY_FORECAST_ENABLED` after the retrain?
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
 - No agent task in To do for nine runs in a row: promote one Backlog task (T54 or T53, see below).
 - D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in

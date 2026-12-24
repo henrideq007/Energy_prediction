@@ -13,7 +13,11 @@ Interactive, started by Henri. Branch `claude/project-thread-g30v1l`.
 - Elia yearly cache: a year whose actuals stop before 31 December is downloaded again; the cached file is kept if that fails. Without this, the first run of
   January 2027 would have frozen 2026 at its last December download.
 
+- `daily-forecast.yml` (Henri's approval on a decision card, 2026-12-24): requested every hour, waits for 11:11, retries at
+  11:26 and 11:41, fails visibly after a refusal. Still switched off.
+
 ## Checked
+- Workflow gate and wait loop run with a simulated clock (starts from 05:59 to 17:30), not yet on GitHub.
 - Replay of 2 to 18 Dec 2026 on `data-latest`, with later data blanked and models trained up to 30 Nov: 17 of 17 days
   issued, 24 hours, four targets. (One-off script, no accuracy claim.)
 - Same replay without tomorrow's wind: refused, naming the wind input.

@@ -1,5 +1,12 @@
-# Phase 5: produce tomorrow's 24h forecast every day in the cloud, at 11:11 Brussels on D-1
-# (Henri's provisional issue time, 16 Nov 2026 — to confirm with the publication-time log).
+# Phase 5: produce tomorrow's 24h forecast every day in the cloud, between 11:00 and 12:00 Brussels on D-1.
+#
+# GitHub starts scheduled runs of this repository hours late, so no cron line can aim at 11:11. Instead one
+# run is requested every hour (same method as publication-times.yml):
+#   - a run that starts between 06:00 and 11:50 Brussels waits, then tries at 11:11, 11:26 and 11:41 until
+#     every input is published;
+#   - any other scheduled run, or one that finds tomorrow's forecast already published, does nothing.
+# While one run waits, "concurrency" keeps the next one pending and cancels the others: cancelled runs in
+# the Actions tab are normal. `predict` itself refuses to issue anything before 11:00 or from 12:00 on.
 #
 # OFF by default. To switch it on, once a real backtest has validated the models:
 #   Settings > Secrets and variables > Actions > Variables > New repository variable
@@ -12,29 +19,39 @@ name: Daily forecast
 on:
   workflow_dispatch:
   schedule:
-    - cron: "11 10 * * *"   # 11:11 Brussels in winter (CET)
-    - cron: "11 9 * * *"    # 11:11 Brussels in summer (CEST)
+    - cron: "41 * * * *"
 
 permissions:
   contents: write
+
+concurrency:
+  group: daily-forecast
+  cancel-in-progress: false
 
 jobs:
   forecast:
     if: ${{ vars.DAILY_FORECAST_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 358   # 06:00 -> 11:41 plus margin (GitHub limit: 360)
     env:
       GH_TOKEN: ${{ github.token }}
+      TZ: Europe/Brussels
     steps:
-      - name: Keep only the run that matches 11:xx Brussels (DST)
+      - name: Keep a run that can still issue tomorrow's forecast
         id: gate
+        env:
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
         run: |
-          H=$(TZ=Europe/Brussels date +%H)
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$H" != "11" ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Local hour is $H — skipping (other DST slot)."
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
+          now=$(date +%H%M); day=$(date -d tomorrow +%F); run=true
+          if [ "$EVENT" = "schedule" ]; then
+            if [ "$now" \< "0600" ] || [ "$now" \> "1150" ]; then
+              run=false; echo "It is $now in Brussels: nothing to do."
+            elif gh release view forecasts --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "forecast_$day.json"; then
+              run=false; echo "The forecast for $day is already published."
+            fi
           fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         if: steps.gate.outputs.run == 'true'
       - uses: actions/setup-python@v6
@@ -44,20 +61,26 @@ jobs:
           cache: pip
       - if: steps.gate.outputs.run == 'true'
         run: pip install -r requirements.txt
-      - name: Get trained models
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          exec > >(tee -a run.log) 2>&1
-          gh release download models-latest -D models --clobber
       - name: Forecast
         if: steps.gate.outputs.run == 'true'
         env:
           ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
-        run: python -m energy_forecast -v predict 2>&1 | tee -a run.log
+        run: |
+          set -o pipefail   # otherwise "| tee" hides a refusal
+          code=1
+          for at in 11:11 11:26 11:41; do
+            wait=$(( $(date -d "$at" +%s) - $(date +%s) ))
+            if [ "$wait" -gt 0 ]; then echo "Waiting for $at Brussels."; sleep "$wait"; fi
+            gh release download models-latest -D models --clobber || continue
+            if python -m energy_forecast -v predict 2>&1 | tee -a run.log; then code=0; break; fi
+          done
+          if [ "$code" != 0 ]; then
+            echo "::error title=No forecast issued::$(grep 'FORECAST NOT ISSUED' run.log | tail -n 1)"
+          fi
+          exit "$code"
       - name: Publish forecast
         if: steps.gate.outputs.run == 'true'
         run: |
-          exec > >(tee -a run.log) 2>&1
           gh release view forecasts >/dev/null 2>&1 || \
             gh release create forecasts --prerelease --title "Live forecasts" --notes "One file per delivery day, by daily-forecast.yml."
           gh release upload forecasts forecasts/forecast_*.csv forecasts/forecast_*.json --clobber
