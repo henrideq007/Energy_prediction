@@ -54,7 +54,7 @@ def test_append_rows_keeps_schema(tmp_path):
         data = list(csv.reader(f))
     assert data[0] == pubtimes.COLUMNS
     assert len(data) == 3
-    assert data[1] == ["2026-11-23 10:50", "2026-11-24", "BE", "x", "available", "96"]
+    assert data[1] == ["2026-11-23 10:50", "2026-11-24", "BE", "x", "available", "96", "", ""]
 
 
 # --------------------------------------------------------------------------- Elia
@@ -67,9 +67,9 @@ def test_count_elia_points_groups_and_filters():
                              {"datetime": "2026-11-23T23:15:00+00:00", "v": 1100.0},
                              {"datetime": "2026-11-23T23:30:00+00:00", "v": None}])
 
-    n = pubtimes.count_elia_points("https://x/datasets", "ods086", "dayahead11hforecast",
+    n = pubtimes.fetch_elia_day("https://x/datasets", "ods086", "dayahead11hforecast",
                                    pd.Timestamp("2026-11-24", tz="Europe/Brussels"), get=get)
-    assert n == 2
+    assert n == {"2026-11-23T23:00:00+00:00": 1200.0, "2026-11-23T23:15:00+00:00": 1100.0}
     url, params = calls[0]
     assert url == "https://x/datasets/ods086/exports/json"
     assert params["group_by"] == "datetime"
@@ -82,7 +82,7 @@ def test_count_elia_points_groups_and_filters():
 
 def test_check_elia_statuses():
     def get(url, headers=None, timeout=None, params=None):
-        if "ods087" in url:
+        if "ods210" in url:
             return FakeResponse(status=404)
         if "dayaheadforecast" in params["select"]:
             return FakeResponse([])
@@ -91,8 +91,11 @@ def test_check_elia_statuses():
     rows = {r["series"]: r for r in pubtimes.check_elia(NOW, base_url="https://x", get=get)}
     assert rows["elia_wind_dayahead11h (ods086)"]["status"] == "available"
     assert rows["elia_wind_dayahead11h (ods086)"]["n_points"] == 96
+    assert rows["elia_wind_dayahead11h (ods086)"]["daily_mwh"] == 24.0
+    assert len(rows["elia_wind_dayahead11h (ods086)"]["fingerprint"]) == 12
     assert rows["elia_wind_dayahead (ods086)"]["status"] == "not_published"
-    assert rows["elia_solar_dayahead11h (ods087)"]["status"] == "error: HTTPError"
+    assert rows["elia_wind_dayahead (ods086)"]["fingerprint"] == ""
+    assert rows["elia_solar_dayahead11h (ods210)"]["status"] == "error: HTTPError"
     assert all(r["delivery_day"] == "2026-11-24" and r["zone"] == "BE" for r in rows.values())
 
 
@@ -237,12 +240,13 @@ def _log(series: str, days: int, times_status: list[tuple[str, str]], lead: int 
 
 
 def test_summarise_verdicts():
-    rows = (_log("early", 12, [("09:45", "available"), ("12:00", "available")])
+    rows = (_log("early", 12, [("10:45", "available"), ("12:00", "available")])
             + _log("late", 12, [("10:50", "not_published"), ("11:05", "not_published"), ("18:30", "available")])
-            + _log("few", 5, [("09:45", "available")])
+            + _log("few", 5, [("10:45", "available")])
             + _log("no_pre", 12, [("12:00", "available")])
+            + _log("too_early", 12, [("01:00", "available"), ("12:00", "available")])
             + _log("errors", 12, [("09:45", "error: HTTPError")])
-            + _log("the_vtp_daily_price", 12, [("09:45", "available"), ("08:00", "not_published")],
+            + _log("the_vtp_daily_price", 12, [("10:45", "available"), ("08:00", "not_published")],
                    lead=-1, zone="DE_THE"))
     # mixed: available before the cut-off on 10 of 12 days, published between 10:50 and 11:05 on 2 days
     mixed = _log("mixed", 10, [("10:50", "available")])
@@ -253,7 +257,7 @@ def test_summarise_verdicts():
     s = pubtimes.summarise(pd.DataFrame(rows + mixed + noise), cutoff=11).set_index("series")
 
     assert s.loc["early", "verdict"] == "before cut-off"
-    assert s.loc["early", "earliest_available"] == "09:45"
+    assert s.loc["early", "earliest_available"] == "10:45"
     assert s.loc["early", "latest_not_published"] == ""
     assert s.loc["early", "n_days"] == 12
     assert s.loc["late", "verdict"] == "after cut-off"
@@ -261,10 +265,11 @@ def test_summarise_verdicts():
     assert s.loc["late", "latest_not_published"] == "11:05"
     assert s.loc["few", "verdict"] == "insufficient data"
     assert s.loc["no_pre", "verdict"] == "insufficient data"
-    assert "errors" not in s.index  # error rows say nothing about publication
+    assert s.loc["too_early", "verdict"] == "insufficient data"  # a 01:00 check is not "just before 11:00"
+    assert s.loc["errors", "verdict"] == "only errors"  # a broken check must stay visible
     assert s.loc["mixed", "verdict"] == "mixed"
     assert s.loc["mixed", "n_days_before_cutoff"] == 10 and s.loc["mixed", "n_days_pre_cutoff"] == 12
-    # THE: gas day G checked on G+1; available at 09:45 every day -> known at the cut-off
+    # THE: gas day G checked on G+1; available at 10:45 every day -> known at the cut-off
     assert s.loc["the_vtp_daily_price", "verdict"] == "before cut-off"
     assert s.loc["the_vtp_daily_price", "zone"] == "DE_THE"
 
@@ -280,7 +285,7 @@ def test_summarise_after_cutoff_when_missing_at_1105_once():
 def test_summarise_empty_and_markdown():
     empty = pubtimes.summarise(pd.DataFrame(columns=pubtimes.COLUMNS), cutoff=11)
     assert empty.empty
-    s = pubtimes.summarise(pd.DataFrame(_log("early", 12, [("09:45", "available")])), cutoff=11)
+    s = pubtimes.summarise(pd.DataFrame(_log("early", 12, [("10:45", "available")])), cutoff=11)
     md = pubtimes.summary_markdown(s, 11)
     assert "| zone | series |" in md and "before cut-off" in md and "cut-off 11:00" in md
 
@@ -292,7 +297,7 @@ def _where_for(day: str) -> str:
         calls.append(params)
         return FakeResponse([])
 
-    pubtimes.count_elia_points("https://x/datasets", "ods086", "dayahead11hforecast",
+    pubtimes.fetch_elia_day("https://x/datasets", "ods086", "dayahead11hforecast",
                                pd.Timestamp(day, tz="Europe/Brussels"), get=get)
     return calls[0]["where"]
 
@@ -318,8 +323,108 @@ def test_parse_cutoff_and_minute_cutoff():
     with pytest.raises(ValueError):
         pubtimes.parse_cutoff("25:00")
     # published at 11:05 every day: after a strict 11:00 cut-off, before the 11:11 live-job time
-    rows = _log("elia_11am", 12, [("10:50", "not_published"), ("11:05", "available")])
+    rows = _log("run_11am", 12, [("10:50", "not_published"), ("11:05", "available")])
     assert pubtimes.summarise(pd.DataFrame(rows), cutoff=11).loc[0, "verdict"] == "after cut-off"
     s = pubtimes.summarise(pd.DataFrame(rows), cutoff="11:11")
     assert s.loc[0, "verdict"] == "before cut-off"
     assert "cut-off 11:11" in pubtimes.summary_markdown(s, "11:11")
+
+
+# --------------------------------------------------------------------------- versions (Elia fields overwritten in place)
+def _versions(days: int, times_fp: list[tuple[str, str]], series: str = "elia_wind_dayahead11h (ods086)") -> list[dict]:
+    rows = _log(series, days, [(t, "available") for t, _ in times_fp])
+    return [r | {"fingerprint": times_fp[i % len(times_fp)][1]} for i, r in enumerate(rows)]
+
+
+def test_fingerprint_depends_on_values_not_order():
+    a = {"t1": 10.0, "t2": 20.0}
+    assert pubtimes.fingerprint(a) == pubtimes.fingerprint({"t2": 20.0 + 1e-9, "t1": 10.0})
+    assert pubtimes.fingerprint(a) != pubtimes.fingerprint({"t1": 10.0, "t2": 20.2})
+
+
+def test_solar_filter_is_sent():
+    seen = {}
+
+    def get(url, headers=None, timeout=None, params=None):
+        seen[url.split("/")[-3]] = params["where"]
+        return FakeResponse([])
+
+    pubtimes.check_elia(NOW, base_url="https://x", get=get)
+    assert "region='Belgium' and gridconnectiontype='Total'" in seen["ods210"]
+    assert "region" not in seen["ods086"]
+
+
+def test_versioned_series_needs_the_final_version_before_cutoff():
+    # filled since midnight, but the values are replaced between 10:50 and 11:05
+    s = pubtimes.summarise(pd.DataFrame(_versions(12, [("00:10", "a"), ("10:50", "a"), ("11:05", "b"), ("12:20", "b")])),
+                           cutoff=11).loc[0]
+    assert (s["verdict"], s["n_days_pre_cutoff"], s["final_version_by"]) == ("after cut-off", 12, "11:05")
+    # same log read at the live-job time: the final version is there
+    s = pubtimes.summarise(pd.DataFrame(_versions(12, [("10:50", "a"), ("11:05", "b"), ("12:20", "b")])),
+                           cutoff="11:11").loc[0]
+    assert s["verdict"] == "before cut-off"
+    # replaced before 11:00
+    s = pubtimes.summarise(pd.DataFrame(_versions(12, [("01:00", "a"), ("10:50", "b"), ("12:20", "b")])), cutoff=11).loc[0]
+    assert s["verdict"] == "before cut-off"
+
+
+@pytest.mark.parametrize("times_fp", [
+    [("10:50", "a"), ("11:20", "a")],  # no reference check late enough: a later run could be missing
+    [("01:00", "a"), ("12:20", "a")],  # no check just before the cut-off
+    [("10:50", ""), ("12:20", "")],  # log rows from before the fingerprints existed
+])
+def test_versioned_series_days_without_proof_do_not_count(times_fp):
+    s = pubtimes.summarise(pd.DataFrame(_versions(12, times_fp)), cutoff=11).loc[0]
+    assert (s["verdict"], s["n_days_pre_cutoff"]) == ("insufficient data", 0)
+
+
+def test_summarise_reads_a_log_without_fingerprint_column():
+    s = pubtimes.summarise(pd.DataFrame(_log("elia_wind_dayahead11h (ods086)", 12, [("10:50", "available")])), cutoff=11)
+    assert s.loc[0, "verdict"] == "insufficient data"
+
+
+def test_append_rows_upgrades_an_older_log(tmp_path):
+    path = tmp_path / "log.csv"
+    path.write_text("checked_at_local,delivery_day,zone,series,status,n_points\n"
+                    "2026-11-22 19:09,2026-11-23,BE,x,available,96\n", encoding="utf-8")
+    pubtimes.append_rows([pubtimes._row(NOW, "2026-11-24", "BE", "x", "available", 96, "abc", 1.5)], path)
+    d = pd.read_csv(path, dtype=str, keep_default_na=False)
+    assert list(d.columns) == pubtimes.COLUMNS
+    assert d["fingerprint"].tolist() == ["", "abc"] and d["n_points"].tolist() == ["96", "96"]
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+# --------------------------------------------------------------------------- when to check
+TARGETS = ["10:30", "10:50", "11:05", "12:20"]
+
+
+def _plan(now: str, last: str | None = None) -> list[str]:
+    at = pd.Timestamp(now, tz="Europe/Brussels")
+    prev = None if last is None else pd.Timestamp(last, tz="Europe/Brussels")
+    return [f"{t:%H:%M}" for t in pubtimes.plan_checks(at, TARGETS, "07:00", prev, 180)]
+
+
+def test_plan_checks():
+    assert _plan("2026-12-01 07:10", "2026-12-01 06:30") == TARGETS  # waits, whatever the last check
+    assert _plan("2026-12-01 10:55") == ["11:05", "12:20"]  # late start: only what is left
+    assert _plan("2026-12-01 06:59", "2026-12-01 03:00") == ["06:59"]  # outside the window: one check
+    assert _plan("2026-12-01 12:25", "2026-12-01 12:20") == []  # log recent enough
+    assert _plan("2026-12-01 18:30", "2026-12-01 12:20") == ["18:30"]
+    assert _plan("2026-12-01 18:30") == ["18:30"]
+
+
+def test_plan_checks_uses_wall_clock_on_dst_day():
+    now = pd.Timestamp("2027-03-28 07:30", tz="Europe/Brussels")
+    t = pubtimes.plan_checks(now, ["10:50"], "07:00", None, 180)[0]
+    assert (t.hour, t.minute, t.utcoffset().total_seconds()) == (10, 50, 7200)
+
+
+def test_last_check_time_and_wait(tmp_path):
+    path = tmp_path / "log.csv"
+    assert pubtimes.last_check_time(path) is None
+    pubtimes.append_rows([pubtimes._row(NOW, "2026-11-24", "BE", "x", "available", 96)], path)
+    assert pubtimes.last_check_time(path) == NOW
+    clock = [NOW]
+    pubtimes.wait_until(NOW + pd.Timedelta(minutes=12), clock=lambda: clock[0],
+                        sleep=lambda s: clock.__setitem__(0, clock[0] + pd.Timedelta(seconds=s)))
+    assert clock[0] == NOW + pd.Timedelta(minutes=12)

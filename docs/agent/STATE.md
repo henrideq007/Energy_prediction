@@ -31,6 +31,10 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
   Candidate ablations (D-15): residual load × lagged gas, RES share, gas-level/regime feature.
 - pytest: 154 passed on `agent/T11-eda-price-regimes` after bringing in main (2026-12-02; main alone 130).
+- **Publication-time check repaired (T53, 2026-12-24, branch `claude/project-thread-ojftqp`):** up to then the log had
+  one usable day (GitHub starts crons 2-20 h late) and no solar row (ods087 discontinued → ods210). The new workflow asks
+  for a run every hour and waits for 10:30 … 12:20; Elia rows carry a fingerprint, because the 11AM field is
+  filled days ahead. No verdict exists yet: 10 valid days are needed after the merge.
 - Data sharing: release `data-latest` (dataset + raw cache), refreshed weekly by `fetch-data.yml`.
   **Cloud caveat:** `python scripts/publish_data.py restore` fails in cloud sessions (`gh release download` →
   GraphQL). Workaround: `gh api -H 'Accept: application/octet-stream' repos/<owner>/<repo>/releases/assets/<id>` (T54).
@@ -42,7 +46,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
   (3) OK for `price_da_lag24` DST fix (changes results)?; (4) ablations to a separate reports dir?
 - PR #7: 2026-06-24 19–21h BE prices 553 / 887 / 933 €/MWh (dataset max): cross-check?
 - Publication times unverified: Elia 11AM run, BE A65 load forecast (EDA residual load uses it), neighbours'
-  A65/A69/A71, THE, JAO (T53, earliest ~2026-12-07).
+  A65/A69/A71, THE, JAO (T53, 10 days after the repaired check is merged).
 - Elia 11AM run issued *at* 11:00 → cut-off 11:11 (live-job time) or another run? (no decision proposed yet)
 - `config.yaml` comment on `commodities.publication_lag_days` still says D-1 10:00 (should be 11:00).
 - Branch `agent/run-2026-11-30-nothing-to-do` (journals 2026-11-30 and 2026-12-02 + STATE) has no PR; it will
@@ -53,7 +57,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log, T53 f
 2. [agent] T56: ablation per candidate family (D-15) with `backtest --candidates` — Phase 3, High; needs D-30
    accepted + answer on separate reports dir. Include the EDA candidates (residual load × lagged gas, RES share).
 3. [agent] T55: backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Medium.
-4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, earliest ~2026-12-07.
+4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, ≥ 10 days after the
+   repaired check is merged.
 5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
 6. Henri: merge PR #7; promote one task to To do; T45/T52 → Done; decide D-30 (+ ID clash); AGSI+ key; EEX 2026
    auction xlsx → `data/raw/eex/`.
