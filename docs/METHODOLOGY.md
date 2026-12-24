@@ -37,8 +37,9 @@ lag 0 keeps `<col>`. `features.CANDIDATE_MIN_LAG_H` is a hard floor, independent
 lag raises an error and `leakage_check()` flags any candidate column without its lag. Lagged candidate
 values whose source hour t−h is not on a local date strictly before the delivery day are set to NaN (DST,
 see below). Neighbour, Elia week-ahead, AGSI and JAO
-publication times are not verified yet (T53), hence the conservative choices. Status of every family:
-**candidate — awaiting ablation (D-15)**.
+publication times are not verified yet (T53), hence the conservative choices (D-30, accepted 2026-12-24).
+Status: **tested one by one on the price model (T56), none in the default matrix yet** — results and verdicts in
+[`reports/ablation/README.md`](../reports/ablation/README.md); adoption of `nb_fc` + `elia_other` = D-33 (Proposed).
 
 | Family | Columns | Lags (h) | Rationale |
 |---|---|---|---|
