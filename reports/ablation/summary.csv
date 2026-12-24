@@ -1,10 +1,14 @@
 features,model,MAE,dMAE_pooled,dMAE_fold_mean,ci95_low,ci95_high,folds_better,folds,seeds,verdict
 nb_fc+elia_other,lightgbm,18.0388,-0.4516,-0.4462,-0.6714,-0.2269,7,12,3,KEEP
+nb_fc+elia_live,xgboost,17.9266,-0.4522,-0.4452,-0.6733,-0.2391,9,12,3,KEEP
 nb_actual+nb_fc+elia_other,xgboost,17.9671,-0.4116,-0.4047,-0.6583,-0.1704,9,12,3,KEEP
 nb_fc+elia_other,xgboost,17.995,-0.3838,-0.3762,-0.6138,-0.176,9,12,3,KEEP
+elia_live,lightgbm,18.1348,-0.3557,-0.353,-0.5333,-0.1648,9,12,3,KEEP
 nb_fc,lightgbm,18.1412,-0.3492,-0.3444,-0.5537,-0.1591,7,12,3,KEEP
+nb_fc+elia_live,lightgbm,18.1465,-0.3439,-0.3386,-0.5628,-0.1326,7,12,3,KEEP
 nb_fc,xgboost,18.051,-0.3278,-0.3227,-0.5404,-0.1199,8,12,3,KEEP
 elia_other,xgboost,18.0651,-0.3136,-0.3096,-0.4745,-0.1539,9,12,3,KEEP
+elia_live,xgboost,18.0743,-0.3045,-0.299,-0.4665,-0.138,9,12,3,KEEP
 elia_other,lightgbm,18.1931,-0.2973,-0.294,-0.4918,-0.1076,10,12,3,KEEP
 nb_actual+nb_fc+elia_other,lightgbm,18.2066,-0.2838,-0.279,-0.5071,-0.0714,8,12,3,KEEP
 unav,lightgbm,18.3373,-0.1531,-0.1509,-0.2998,-0.0113,7,12,3,DROP

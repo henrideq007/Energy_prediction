@@ -87,7 +87,7 @@ forecast:
 
 # T45 — candidate feature families (D-24) with leakage-safe publication lags. OFF by default: used only
 # when requested (build_features(candidate_families=[...]) / `backtest --candidates xch nb_actual ...`)
-# for the per-family ablation (D-15). Status of every family: candidate, awaiting ablation.
+# for the per-family ablation (D-15). Status of every family: tested (T56, reports/ablation/README.md), none adopted yet.
 # Issue time D-1 11:00 Brussels (D-29) = 13..36 h (37 h on a 25-h day) before delivery hour t.
 # lags_h: 0 = same-time value `<col>`, h > 0 = `<col>_lag<h>` (value at t-h; NaN when t-h is not on a local
 # date before the delivery day, i.e. the last hour of the 25-h DST day for 24 h lags). A lag below the hard floor
@@ -129,6 +129,12 @@ candidate_features:
       - {pattern: '^elia_(wind|solar)_weekaheadforecast$', lags_h: [24]}    # same-time pending T53 (publication time unverified, D-16)
       - {pattern: '^elia_(wind|solar)_dayaheadforecast$', lags_h: [24]}     # latest DA run, after 11:00 D-1
       - {pattern: '^elia_(wind|solar)_measured$', lags_h: [48, 168]}        # estimated actuals
+  elia_live:    # elia_other without the solar week-ahead run: its dataset (ods032) is closed, no value after 2026-10-25,
+                # and its successor has no week-ahead run -> the variant a live model can actually use (T56, D-33)
+    rules:
+      - {pattern: '^elia_wind_weekaheadforecast$', lags_h: [24]}
+      - {pattern: '^elia_(wind|solar)_dayaheadforecast$', lags_h: [24]}
+      - {pattern: '^elia_(wind|solar)_measured$', lags_h: [48, 168]}
   cmd:          # DP-047 coal: closes already shifted by publication_lag_days (D-2 close); history ends Jan 2026
                 # (NaN after) - the ablation decides. DP-048 AGSI gas storage (only with AGSI_API_KEY): gas day X
                 # is out ~18:00 CET on X+1 and revised later, but stamped X+2 00:00 UTC -> lag 48 h (floor 48)
