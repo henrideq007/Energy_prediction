@@ -90,6 +90,9 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 4. **Split** — chronological only. Walk-forward backtest: expanding training window, one month of test per fold, model refit each fold.
 5. **Models** — baselines first, then linear, then tree ensembles (see `models/registry.py`).
 6. **Evaluate** — MAE (primary), RMSE, sMAPE, rMAE vs weekly naive, direction accuracy (hour-to-hour price moves), peak-hour hit rate.
+   The backtest also splits them by market period (`split.backtest.periods`, `backtest_period_metrics.csv`), with the
+   bias and the MAE as % of the mean level; `energy-forecast periods` redoes the split from saved predictions.
+   Reading of the current run: `reports/market_periods.md`.
 7. **Explain** — SHAP values of LightGBM: which drivers move the price.
 8. **Deploy** — train on all history, predict tomorrow with live data, serve via FastAPI.
 
@@ -130,4 +133,4 @@ A model is promoted to production only if, on the walk-forward backtest:
 2. for production targets, it beats `tso_forecast` (otherwise just use the TSO forecast).
    Proposed change, already in `train` (D-32): `tso_forecast` is only a reference, since it is published ~18:00
    on D-1 and cannot be issued live, so the best model usable at 11:00 is used instead;
-3. its error is stable across months (check `backtest_fold_metrics.csv`).
+3. its error is stable across months and market periods (check `backtest_fold_metrics.csv` and `backtest_period_metrics.csv`).
