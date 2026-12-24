@@ -12,7 +12,9 @@ log = logging.getLogger(__name__)
 
 
 def build_dataset(cfg: Config, start: pd.Timestamp | None = None, end: pd.Timestamp | None = None,
-                  weather_source: str | None = None, save: bool = True) -> pd.DataFrame:
+                  weather_source: str | None = None, save: bool = True, live: bool = False) -> pd.DataFrame:
+    """`live`: short window for the daily forecast. Skips the candidate sources (no model uses them, D-24, and
+    each is a slow extra point of failure before noon) and adds the Elia near-real-time data."""
     from energy_forecast.data.commodities import fetch_commodities
     from energy_forecast.data.elia import fetch_elia
     from energy_forecast.data.entsoe_extra import fetch_entsoe_extra
@@ -30,14 +32,16 @@ def build_dataset(cfg: Config, start: pd.Timestamp | None = None, end: pd.Timest
 
     idx = pd.date_range(start, end, freq="1h", tz="UTC", inclusive="left")
     df = pd.DataFrame(index=idx).join(grid).join(weather)
-    extra = fetch_entsoe_extra(cfg, start, end, idx)
-    log.info("ENTSO-E extra: %s cols", extra.shape[1])
-    df = df.join(extra)
+    if not live:
+        extra = fetch_entsoe_extra(cfg, start, end, idx)
+        log.info("ENTSO-E extra: %s cols", extra.shape[1])
+        df = df.join(extra)
     df = df.join(fetch_commodities(cfg, idx))
-    jao = fetch_jao(cfg, start, end)
-    if not jao.empty:
-        df = df.join(jao)
-    elia = fetch_elia(cfg, start, end)
+    if not live:
+        jao = fetch_jao(cfg, start, end)
+        if not jao.empty:
+            df = df.join(jao)
+    elia = fetch_elia(cfg, start, end, live=live)
     if not elia.empty:
         df = df.join(elia)
     df.index.name = "timestamp_utc"

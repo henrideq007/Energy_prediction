@@ -52,7 +52,7 @@ python scripts\check_publication_times.py   # leakage check: are tomorrow's TSO 
 python -m energy_forecast -v backtest
 python -m energy_forecast train
 python -m energy_forecast explain
-python -m energy_forecast predict  # tomorrow's 24h forecast -> forecasts/
+python -m energy_forecast predict  # tomorrow's 24h forecast -> forecasts/ (11:00-12:00 Brussels only; --off-schedule to test)
 
 # 5. API
 uvicorn api.app:app --reload       # http://127.0.0.1:8000/docs

@@ -11,12 +11,16 @@ Columns are prefixed `elia_` so features.py ignores them until Phase 3 decides (
 Datasets (checked 3 Nov 2026 on opendata.elia.be):
     ods031  wind, historical, 15-min, from 2015, 5 rows per timestamp (offshore + region x grid) -> summed
     ods032  solar, historical, 15-min, Oct 2020 -> 25 Oct 2026, region 'Belgium'
+    ods086  wind, near real time, includes tomorrow -> live forecast only (ods031 lags 1-2 days)
     ods209  solar, successor of ods032 from 26 Oct 2026, region 'Belgium', gridconnectiontype 'Total'
+    ods210  solar, near real time, replaces the discontinued ods087 -> live forecast only (ods209 had no
+            11AM run for the next day at 11:42 on 20 Dec 2026)
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 
 import pandas as pd
 import requests
@@ -29,6 +33,10 @@ UA = {"User-Agent": "energy-forecast-research/0.1"}
 
 FIELDS = ["measured", "weekaheadforecast", "dayahead11hforecast", "dayaheadforecast"]
 
+SOLAR_209_FIELDS = {"measured_upscaled": "measured",  # no week-ahead run in this dataset
+                    "dayahead11hforecast": "dayahead11hforecast", "dayaheadforecast": "dayaheadforecast",
+                    "dayahead11hconfidence10": "dayahead11h_p10", "dayahead11hconfidence90": "dayahead11h_p90"}
+
 DATASETS = {
     # name: (dataset id, where filter, fields mapping {api field: our field})
     "wind": [("ods031", None, {f: f for f in FIELDS})],
@@ -37,30 +45,80 @@ DATASETS = {
                                         "dayahead11hconfidence10": "dayahead11h_p10",
                                         "dayahead11hconfidence90": "dayahead11h_p90"}),
         ("ods209", "region='Belgium' and gridconnectiontype='Total'",
-         {"measured_upscaled": "measured",  # no week-ahead run in this dataset
-          "dayahead11hforecast": "dayahead11hforecast", "dayaheadforecast": "dayaheadforecast",
-          "dayahead11hconfidence10": "dayahead11h_p10", "dayahead11hconfidence90": "dayahead11h_p90"}),
+         SOLAR_209_FIELDS),
     ],
 }
 
 
+# Near-real-time datasets: from today 00:00 Brussels to a few days ahead. Same row layout as the historical
+# ones (wind: offshore + region x grid, summed; solar: region 'Belgium'). Live forecast only.
+# Checked on 24 Dec 2026: Elia fills the `dayahead11h*` wind fields days in advance with its most recent
+# forecast and freezes them at the 11AM run. A value there is always a forecast already published, but
+# only from 11:00 on D-1 is it the 11AM run -> `predict` does not start before 11:00.
+LIVE_DATASETS = {
+    "wind": [("ods086", None, {"realtime": "measured", **{f: f for f in FIELDS[1:]}})],
+    "solar": [("ods210", "region='Belgium' and gridconnectiontype='Total'",
+               {"measured": "measured", **{k: v for k, v in SOLAR_209_FIELDS.items() if v != "measured"}})],
+}
+LIVE_LOOKBACK_DAYS = 4
+
+
+def mask_unpublished(df: pd.DataFrame, fields: Iterable[str], partial: bool = False) -> pd.DataFrame:
+    """NaN where nothing is published, then drop the helper counts `n_<field>` and `n_rows`.
+
+    The API's sum() returns 0, not null, when every value of a timestamp is null, so an unpublished
+    forecast looks like "0 MW" (seen on 20 Dec 2026: solar for the next day = 0 at noon).
+    `partial` (live) also masks a timestamp where only some of the summed rows have a value: its sum
+    would be too low. History keeps those, as before, so that training data do not change.
+    """
+    df = df.copy()
+    for f in fields:
+        n = df[f"n_{f}"]
+        df[f] = df[f].where((n > 0) & ((n == df["n_rows"]) | (not partial)))
+    return df.drop(columns=[c for c in df.columns if c.startswith("n_")])
+
+
+def _year_complete(df: pd.DataFrame, year: int) -> bool:
+    """A cached year is reusable only if it reaches 31 December (it may have been written mid-year)."""
+    return df.empty or df.index.max() >= pd.Timestamp(f"{year}-12-31 23:00", tz="UTC")
+
+
 def _export_year(base_url: str, ds: str, where: str | None, fields: dict, y_start: pd.Timestamp,
-                 y_end: pd.Timestamp) -> pd.DataFrame:
-    sel = ", ".join(f"sum({api}) as {ours}" for api, ours in fields.items())
+                 y_end: pd.Timestamp, partial: bool = False) -> pd.DataFrame:
+    sel = ", ".join(f"sum({api}) as {ours}, count({api}) as n_{ours}" for api, ours in fields.items())
     w = f"datetime >= '{y_start:%Y-%m-%dT%H:%M:%S}Z' and datetime < '{y_end:%Y-%m-%dT%H:%M:%S}Z'"
     if where:
         w += f" and {where}"
     r = requests.get(f"{base_url}/{ds}/exports/json", headers=UA, timeout=300,
-                     params={"select": f"datetime, {sel}", "where": w, "group_by": "datetime", "timezone": "UTC"})
+                     params={"select": f"datetime, {sel}, count(*) as n_rows", "where": w, "group_by": "datetime", "timezone": "UTC"})
     r.raise_for_status()
     df = pd.DataFrame(r.json())
     if df.empty:
         return df
     df.index = pd.to_datetime(df.pop("datetime"), utc=True)
-    return df.apply(pd.to_numeric, errors="coerce").sort_index()
+    df = df.apply(pd.to_numeric, errors="coerce").sort_index()
+    return mask_unpublished(df, fields.values(), partial=partial)
 
 
-def fetch_elia(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+def _fetch_live(base_url: str, tech: str, end: pd.Timestamp) -> pd.DataFrame:
+    """Last days up to `end` from the near-real-time dataset(s) of `tech` (never cached)."""
+    parts = []
+    for ds, where, fields in LIVE_DATASETS[tech]:
+        try:
+            log.info("Elia %s %s (near real time)", tech, ds)
+            df = _export_year(base_url, ds, where, fields, end - pd.Timedelta(days=LIVE_LOOKBACK_DAYS), end,
+                              partial=True)
+        except Exception as exc:
+            log.warning("Elia %s %s failed: %s", tech, ds, exc)
+            continue
+        if not df.empty:
+            parts.append(df)
+    return pd.concat(parts) if parts else pd.DataFrame()
+
+
+def fetch_elia(cfg: Config, start: pd.Timestamp, end: pd.Timestamp, live: bool = False) -> pd.DataFrame:
+    """Hourly `elia_<tech>_<run>` columns. `live`: add the near-real-time datasets, needed for delivery
+    day D+1, and leave the yearly cache untouched (a 35-day window must not pass for a full year)."""
     ecfg = cfg["elia"]
     if not ecfg.get("enabled"):
         return pd.DataFrame()
@@ -74,8 +132,10 @@ def fetch_elia(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFr
             for y in range(start.year, end.year + 1):
                 f = cache / f"{tech}_{ds}_{y}.parquet"
                 if f.exists() and y < this_year:
-                    parts.append(pd.read_parquet(f))
-                    continue
+                    cached = pd.read_parquet(f)
+                    if _year_complete(cached, y):
+                        parts.append(cached)
+                        continue
                 a = max(start, pd.Timestamp(f"{y}-01-01", tz="UTC"))
                 b = min(end, pd.Timestamp(f"{y + 1}-01-01", tz="UTC"))
                 try:
@@ -84,13 +144,25 @@ def fetch_elia(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFr
                 except Exception as exc:
                     log.warning("Elia %s %s %s failed: %s", tech, ds, y, exc)
                     continue
-                df.to_parquet(f)
+                if not live:
+                    df.to_parquet(f)
                 if not df.empty:
                     parts.append(df)
+        if live:
+            # ods031 already has rows for tomorrow, frozen at an old forecast (up to 700 MW off on 24 Dec
+            # 2026): never let them stand in for the near-real-time data if that download fails.
+            today = (end.tz_convert(cfg.tz) - pd.DateOffset(days=2)).normalize()
+            parts = [p.loc[p.index < today] for p in parts if not p.empty]
+            recent = _fetch_live(ecfg["base_url"], tech, end)
+            if not recent.empty:
+                parts.append(recent)
+        parts = [p for p in parts if not p.empty]
         if not parts:
             continue
-        d = pd.concat(parts)
-        d = d[~d.index.duplicated(keep="last")]
+        # later datasets win, but only where they have a value (an unpublished run must not hide one)
+        d = parts[-1]
+        for older in reversed(parts[:-1]):
+            d = d.combine_first(older)
         out.append(to_hourly_utc(d).add_prefix(f"elia_{tech}_"))
     if not out:
         return pd.DataFrame()

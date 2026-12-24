@@ -40,7 +40,14 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   **Cloud caveat:** `python scripts/publish_data.py restore` fails in cloud sessions (`gh release download` →
   GraphQL). Workaround: `gh api -H 'Accept: application/octet-stream' repos/<owner>/<repo>/releases/assets/<id>` (T54).
 
+- **Live forecast (branch `claude/project-thread-g30v1l`, 2026-12-24):** `predict` issues between 11:00 and 12:00 from
+  complete inputs or stops; wind/solar for tomorrow from ods086/ods210; `tso_forecast` no longer picked by `train`
+  (D-32 Proposed). `models-latest` must be retrained after the merge: the current solar/total models are refused.
+  Never run end to end yet: ENTSO-E is unreachable from cloud sessions.
+
 ## Open questions (Henri decides)
+- D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?
+- `daily-forecast.yml`: start it like `publication-times.yml` (hourly request, wait for 11:00) and add `set -o pipefail`?
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
 - No agent task in To do for nine runs in a row: promote one Backlog task (T54 or T53, see below).
 - D-30 / T45: (1) accept D-30? — ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in

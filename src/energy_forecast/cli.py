@@ -67,10 +67,14 @@ def cmd_train(cfg: Config, a) -> None:
 
 
 def cmd_predict(cfg: Config, a) -> None:
-    from energy_forecast.predict import predict_live
+    from energy_forecast.predict import LiveForecastError, predict_live
 
     day = pd.Timestamp(a.date).date() if a.date else None
-    out = predict_live(cfg, day)
+    try:
+        out = predict_live(cfg, day, allow_off_schedule=a.off_schedule)
+    except LiveForecastError as exc:
+        print(f"FORECAST NOT ISSUED: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
     print(out.round(1).to_string())
 
 
@@ -122,6 +126,8 @@ def main(argv: list[str] | None = None) -> None:
                            help="add candidate feature families, e.g. xch nb_actual unav (config: candidate_features)")
     s = sub.add_parser("train"); s.add_argument("--targets", nargs="+"); s.add_argument("--model")
     s = sub.add_parser("predict"); s.add_argument("--date", help="delivery day YYYY-MM-DD (default: tomorrow)")
+    s.add_argument("--off-schedule", action="store_true",
+                   help="test run outside 11:00-12:00 Brussels on D-1; saved under a separate name")
     s = sub.add_parser("explain"); s.add_argument("--target")
 
     a = p.parse_args(argv)

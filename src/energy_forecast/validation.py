@@ -90,7 +90,9 @@ def interpolate_short_gaps(s: pd.Series, max_gap: int) -> pd.Series:
     return s.where(~short, interp)
 
 
-def clean_and_validate(df: pd.DataFrame, price_col: str = "price_da") -> tuple[pd.DataFrame, ValidationReport]:
+def clean_and_validate(df: pd.DataFrame, price_col: str = "price_da",
+                       drop_constant: bool = True) -> tuple[pd.DataFrame, ValidationReport]:
+    """`drop_constant=False` for the short live window, where a real input can be flat (e.g. storage at 0)."""
     rep = ValidationReport()
     df = df.copy()
     df.index = pd.DatetimeIndex(df.index)
@@ -105,7 +107,7 @@ def clean_and_validate(df: pd.DataFrame, price_col: str = "price_da") -> tuple[p
     df = df.reindex(full)
 
     # 2. Drop columns with no information
-    const = [c for c in df.columns if df[c].nunique(dropna=True) <= 1]
+    const = [c for c in df.columns if df[c].nunique(dropna=True) <= 1] if drop_constant else []
     rep.dropped_constant_cols = const
     df = df.drop(columns=const)
 
