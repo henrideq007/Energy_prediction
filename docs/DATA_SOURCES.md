@@ -99,6 +99,14 @@ wind/solar same-time feature. If the log confirms that, the outcome goes to Henr
 decision (e.g. move the cut-off to the live-job time 11:11, or fall back to an earlier run); it must not
 be reinterpreted silently.
 
+## Elia data in the live forecast (checked on opendata.elia.be, 24 Dec 2026)
+- Tomorrow's values come from `ods086` (wind) and `ods210` (solar): `elia.LIVE_DATASETS`.
+- `ods031` skips the current day but already holds rows for tomorrow, frozen at an older forecast (up to 707 MW
+  away from `ods086`). The live run ignores the historical datasets from D-1 00:00 on.
+- The wind `dayahead11hforecast` equals `mostrecentforecast` until the 11AM run, then is frozen. A value read
+  before noon is therefore always already published, but may be a slightly older run than the 11AM one.
+- The API's `sum()` returns 0 when nothing is published. The loader also asks for the count and stores NaN.
+
 ## Known data quirks
 - Pumped storage (and sometimes offshore wind) is left EMPTY by ENTSO-E when it does not generate → treated as 0.
 - BE nuclear = 0 MW from April to October 2026 (Doel 4 / Tihange 3 outage) — a regime the model must handle.

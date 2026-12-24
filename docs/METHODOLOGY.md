@@ -93,6 +93,18 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 7. **Explain** — SHAP values of LightGBM: which drivers move the price.
 8. **Deploy** — train on all history, predict tomorrow with live data, serve via FastAPI.
 
+**Live forecast: complete and on time, or not issued.** `energy-forecast predict` stops with
+`FORECAST NOT ISSUED: <reason>` (exit code 2, nothing saved) when:
+- it is not between 11:00 and 12:00 Brussels on D-1 (checked at the start and again before saving);
+- a data source fails;
+- a target has no model, or its model reads `fc_*` (published ~18:00 on D-1);
+- any model input has no value for any hour of D. Tomorrow's forecasts are checked before cleaning, so a
+  hole is not interpolated. One exception: `price_da_lag24` at the last hour of the 25-h autumn day.
+
+`--off-schedule` skips only the time check, for tests, and saves under `forecast_<D>_off_schedule.*`.
+The live run downloads no candidate source (D-24). Wind and solar for D come from Elia's near-real-time
+datasets (`docs/DATA_SOURCES.md`).
+
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`
 on `dataset_clean.parquet` (in Europe/Brussels local time) and writes `reports/eda/eda_summary.md`
 plus figures in `reports/eda/`: price regimes (pre-crisis 2019 → Jun 2021, crisis Jul 2021 → Jun 2023,
@@ -115,5 +127,7 @@ mentions remain baseline-only (D-16/D-29), and any driver it suggests still need
 
 A model is promoted to production only if, on the walk-forward backtest:
 1. its rMAE < 1 (beats weekly naive) **and** it beats `naive_day`;
-2. for production targets, it beats `tso_forecast` (otherwise just use the TSO forecast);
+2. for production targets, it beats `tso_forecast` (otherwise just use the TSO forecast).
+   Proposed change, already in `train` (D-32): `tso_forecast` is only a reference, since it is published ~18:00
+   on D-1 and cannot be issued live, so the best model usable at 11:00 is used instead;
 3. its error is stable across months (check `backtest_fold_metrics.csv`).

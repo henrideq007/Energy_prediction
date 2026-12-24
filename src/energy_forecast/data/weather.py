@@ -52,7 +52,7 @@ def fetch_weather(cfg: Config, start: pd.Timestamp, end: pd.Timestamp, source: s
     # -> their own prefix (ignored by features.py until the ablation test, decisions D-15 / D-24).
     groups = [("w_", wcfg["locations"], wcfg["variables"])]
     cand = wcfg.get("candidate_locations") or {}
-    if cand:
+    if cand and source != "live":  # no model uses them: not worth a point of failure before noon
         groups.append((wcfg.get("candidate_prefix", "wc_"), cand, wcfg.get("candidate_variables", wcfg["variables"])))
     cache = cfg.path("raw_dir") / "weather"
     cache.mkdir(parents=True, exist_ok=True)

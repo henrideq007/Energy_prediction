@@ -175,6 +175,8 @@ def fetch_entsoe(cfg: Config, start: pd.Timestamp | None = None, end: pd.Timesta
 
     # --- Prices -----------------------------------------------------------
     frames["price"] = _cached_fetch(cfg, f"price_{zone}", lambda s, e: client.query_day_ahead_prices(zone, start=s, end=e), start, end)
+    if frames["price"].empty:
+        raise RuntimeError(f"ENTSO-E returned no day-ahead price for {zone}")
     frames["price"].columns = ["price_da"]
     for nb in cfg["project"]["neighbours"]:
         p = _cached_fetch(cfg, f"price_{nb}", lambda s, e, nb=nb: client.query_day_ahead_prices(nb, start=s, end=e), start, end)

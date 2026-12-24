@@ -16,11 +16,17 @@ from energy_forecast.models import get_model
 log = logging.getLogger(__name__)
 
 
+# Best on the backtest for solar and total production, but it copies the TSO forecast published ~18:00 on
+# D-1 (D-29): unusable at the 11:00 issue time, where it would silently fall back to last week's values.
+NOT_AVAILABLE_AT_ISSUE = ("tso_forecast",)
+
+
 def pick_best(cfg: Config, target: str, default: str = "lightgbm") -> str:
+    """Best backtested model for `target` among those that can run at the issue time."""
     board_path = cfg.path("reports_dir") / "leaderboard.csv"
     if board_path.exists():
         board = pd.read_csv(board_path)
-        g = board[board.target == target].sort_values("MAE")
+        g = board[(board.target == target) & ~board.model.isin(NOT_AVAILABLE_AT_ISSUE)].sort_values("MAE")
         if not g.empty:
             return str(g.iloc[0]["model"])
     return default

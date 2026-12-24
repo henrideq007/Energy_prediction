@@ -1,0 +1,311 @@
+"""Live forecast: only inputs available before noon, a complete forecast or a clear refusal."""
+
+import copy
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+
+from energy_forecast import cli, predict
+from energy_forecast.config import Config, load_config
+from energy_forecast.data import build_dataset as bd
+from energy_forecast.data import elia
+from energy_forecast.data.synthetic import make_synthetic
+from energy_forecast.predict import LiveForecastError
+from energy_forecast.train import pick_best, train_final
+
+TZ = "Europe/Brussels"
+DAY = pd.Timestamp("2024-08-20").date()
+ON_TIME = pd.Timestamp("2024-08-19 11:20", tz=TZ)
+ELIA_11H = ["elia_wind_dayahead11hforecast", "elia_solar_dayahead11hforecast"]
+
+
+# --------------------------------------------------------------------------- fixtures
+@pytest.fixture(scope="module")
+def data():
+    df = make_synthetic("2024-05-01", "2024-08-22")
+    df["elia_wind_dayahead11hforecast"] = df["gen_wind"].interpolate() * 1.05
+    df["elia_solar_dayahead11hforecast"] = df["gen_solar"] * 0.95
+    return df
+
+
+@pytest.fixture
+def cfg(tmp_path):
+    raw = copy.deepcopy(load_config().raw)
+    for k in ("processed_dir", "reports_dir", "models_dir", "forecasts_dir", "raw_dir"):
+        raw["paths"][k] = str(tmp_path / k)
+    return Config(raw)
+
+
+def as_known_at_issue(df, day=DAY):
+    """What the sources return on D-1 at 11:20: no price for D, no actuals after D-1 10:00, no 18:00 run."""
+    d0 = pd.Timestamp(day).tz_localize(TZ).tz_convert("UTC")
+    end = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize(TZ).tz_convert("UTC")
+    df = df.loc[(df.index >= d0 - pd.Timedelta(days=predict.HISTORY_DAYS)) & (df.index < end)].copy()
+    df.loc[df.index >= d0, [c for c in df if c.startswith(("price_da", "fc_"))]] = np.nan
+    df.loc[df.index >= d0 - pd.Timedelta(hours=14), [c for c in df if c.startswith(("gen_", "load_actual"))]] = np.nan
+    return df
+
+
+@pytest.fixture
+def live(cfg, data, monkeypatch):
+    """Trained models + a fake download; returns run(now, df=..., **kw)."""
+    train_final(cfg, data.loc[: "2024-08-10"], model_override="ridge")
+
+    def run(now=ON_TIME, df=None, day=DAY, error=None, **kw):
+        calls = {}
+
+        def fake_build(cfg_, **k):
+            calls.update(k)
+            if error is not None:
+                raise error
+            return as_known_at_issue(data) if df is None else df
+
+        clock = iter(now if isinstance(now, list) else [now] * 10)
+        monkeypatch.setattr(bd, "build_dataset", fake_build)
+        monkeypatch.setattr(predict.pd.Timestamp, "now", staticmethod(lambda tz=None: next(clock)), raising=False)
+        out = predict.predict_live(cfg, day, **kw)
+        return out, calls
+    return run
+
+
+@pytest.fixture(autouse=True)
+def _patchable_clock(monkeypatch):
+    """pd.Timestamp is a C type: give predict.py a subclass whose now() can be replaced."""
+    class Clock(pd.Timestamp):
+        pass
+
+    class PD:
+        Timestamp = Clock
+
+        def __getattr__(self, name):
+            return getattr(pd, name)
+    monkeypatch.setattr(predict, "pd", PD())
+
+
+def saved(cfg):
+    return sorted(p.name for p in cfg.path("forecasts_dir").iterdir())
+
+
+# --------------------------------------------------------------------------- the live run
+def test_on_time_run_gives_24_hours_for_the_four_targets(cfg, live):
+    out, calls = live()
+    preds = out[[f"{t}_pred" for t in cfg.all_targets]]
+    assert preds.shape == (24, 4) and np.isfinite(preds.to_numpy()).all()
+    assert calls["live"] is True and calls["save"] is False
+    assert saved(cfg) == [f"forecast_{DAY}.csv", f"forecast_{DAY}.json"]
+
+
+@pytest.mark.parametrize("column", [*ELIA_11H, "load_forecast", "ttf_gas", "w_brussels_temperature_2m", "price_da_FR"])
+def test_missing_input_stops_the_run(cfg, live, data, column):
+    with pytest.raises(LiveForecastError, match=column):
+        live(df=as_known_at_issue(data).drop(columns=column))
+    assert saved(cfg) == []
+
+
+def test_short_hole_in_tomorrows_forecast_is_not_interpolated(cfg, live, data):
+    df = as_known_at_issue(data)
+    df.loc[pd.Timestamp("2024-08-20 12:00", tz=TZ).tz_convert("UTC"), ELIA_11H[0]] = np.nan
+    with pytest.raises(LiveForecastError, match=r"elia_wind_dayahead11hforecast \(1/24 h\)"):
+        live(df=df)
+    assert saved(cfg) == []
+
+
+def test_flat_input_is_not_missing(live, data):
+    df = as_known_at_issue(data)
+    df["eua_carbon"] = 80.0      # constant over the 35-day window: a real value, not a missing one
+    assert len(live(df=df)[0]) == 24
+
+
+@pytest.mark.parametrize("now, reason", [("2024-08-19 10:59", "too early"), ("2024-08-19 12:00", "too late"),
+                                         ("2024-08-19 16:25", "too late"), ("2024-08-18 11:30", "too early")])
+def test_no_forecast_outside_the_window(cfg, live, now, reason):
+    with pytest.raises(LiveForecastError, match=reason):
+        live(now=pd.Timestamp(now, tz=TZ))
+    assert saved(cfg) == []
+
+
+def test_run_that_ends_after_noon_is_refused(cfg, live):
+    with pytest.raises(LiveForecastError, match="too late"):
+        live(now=[ON_TIME, pd.Timestamp("2024-08-19 12:01", tz=TZ)])
+    assert saved(cfg) == []
+
+
+def test_off_schedule_run_never_looks_like_a_real_forecast(cfg, live):
+    live(now=pd.Timestamp("2024-08-19 16:00", tz=TZ), allow_off_schedule=True)
+    assert saved(cfg) == [f"forecast_{DAY}_off_schedule.csv", f"forecast_{DAY}_off_schedule.json"]
+
+
+@pytest.mark.parametrize("day, now, first, last", [
+    ("2024-01-15", "2024-01-14 10:00", "2024-01-14 11:00", "2024-01-14 12:00"),   # CET
+    ("2024-03-31", "2024-03-30 10:00", "2024-03-30 11:00", "2024-03-30 12:00"),   # 23-h day
+    ("2024-10-27", "2024-10-26 09:00", "2024-10-26 11:00", "2024-10-26 12:00")])  # 25-h day
+def test_issue_window_is_local_time(cfg, day, now, first, last):
+    assert predict.issue_window(cfg, pd.Timestamp(day).date()) == (pd.Timestamp(first, tz=TZ), pd.Timestamp(last, tz=TZ))
+
+
+def test_autumn_day_only_excuses_the_unknowable_price_lag():
+    idx = pd.date_range("2024-10-27", "2024-10-28", freq="1h", tz=TZ, inclusive="left").tz_convert("UTC")
+    rows = pd.DataFrame({"price_da_lag24": 50.0, "load_actual_lag48": 1.0}, index=idx)
+    bundles = {"price_da": {"features": list(rows.columns)}}
+    rows.iloc[-1, 0] = np.nan                                     # D 00:00, unknown at the issue time
+    assert predict.missing_inputs(rows, pd.DataFrame(index=idx), bundles, TZ) == {}
+    rows.iloc[[5, -1]] = np.nan
+    assert predict.missing_inputs(rows, pd.DataFrame(index=idx), bundles, TZ) == {"price_da_lag24": 1, "load_actual_lag48": 2}
+
+
+# --------------------------------------------------------------------------- models usable at 11:00
+def test_model_reading_the_18h_run_is_refused_before_downloading(cfg, live, data):
+    train_final(cfg, data.loc[: "2024-08-10"], targets=["gen_solar"], model_override="tso_forecast")
+    with pytest.raises(LiveForecastError, match=r"18:00: gen_solar \(tso_forecast\)"):
+        live(error=AssertionError("downloaded anyway"))
+
+
+def test_failed_download_is_a_clear_refusal_without_the_url(cfg, live):
+    with pytest.raises(LiveForecastError, match="a data source failed: ConnectionError") as e:
+        live(error=ConnectionError("https://x?securityToken=SECRET"))
+    assert "SECRET" not in str(e.value) and e.value.__suppress_context__
+    with pytest.raises(LiveForecastError, match="no day-ahead price for BE"):
+        live(error=RuntimeError("ENTSO-E returned no day-ahead price for BE"))
+    assert saved(cfg) == []
+
+
+def test_empty_entsoe_price_is_named(cfg, monkeypatch):
+    from energy_forecast.data import entsoe_source
+    monkeypatch.setattr(entsoe_source, "_client", lambda: None)
+    monkeypatch.setattr(entsoe_source, "_cached_fetch", lambda *a: pd.DataFrame())
+    with pytest.raises(RuntimeError, match="no day-ahead price for BE"):
+        entsoe_source.fetch_entsoe(cfg, pd.Timestamp("2026-12-01", tz="UTC"), pd.Timestamp("2026-12-02", tz="UTC"))
+
+
+def test_live_weather_skips_the_candidate_points(cfg, monkeypatch):
+    from energy_forecast.data import weather
+    idx = pd.date_range("2026-12-20", periods=3, freq="1h", tz="UTC")
+    monkeypatch.setattr(weather, "_fetch_location", lambda url, la, lo, v, p: pd.DataFrame(1.0, index=idx, columns=v))
+    cols = weather.fetch_weather(cfg, idx[0], idx[-1], source="live").columns
+    assert len(cols) and all(c.startswith("w_") for c in cols)
+
+
+def test_no_model_at_all_is_refused(cfg):
+    with pytest.raises(LiveForecastError, match="no trained models"):
+        predict._load_bundles(cfg)
+
+
+def test_missing_model_is_refused(cfg, live):
+    (cfg.path("models_dir") / "gen_total.joblib").unlink()
+    with pytest.raises(LiveForecastError, match="no trained model for gen_total"):
+        live()
+
+
+def test_pick_best_skips_the_tso_forecast(cfg):
+    pd.DataFrame({"target": ["gen_solar"] * 3, "model": ["tso_forecast", "ridge", "lightgbm"], "MAE": [168, 222, 175]}
+                 ).to_csv(cfg.path("reports_dir") / "leaderboard.csv", index=False)
+    assert pick_best(cfg, "gen_solar") == "lightgbm"
+
+
+def test_cli_exits_with_a_clear_message(cfg, monkeypatch, capsys):
+    def refuse(*a, **k):
+        raise LiveForecastError("2 input(s) missing")
+    monkeypatch.setattr(predict, "predict_live", refuse)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["predict"])
+    assert e.value.code == 2
+    assert "FORECAST NOT ISSUED: 2 input(s) missing" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- Elia
+def _records(times, **cols):
+    return [{"datetime": t.isoformat(), **{k: v[i] for k, v in cols.items()}} for i, t in enumerate(times)]
+
+
+class _Resp:
+    def __init__(self, data):
+        self.data = data
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.data
+
+
+def test_unpublished_elia_value_is_nan_not_zero(monkeypatch):
+    t = pd.date_range("2026-12-21", periods=3, freq="15min", tz="UTC")
+    seen = {}
+
+    def get(url, params, **kw):
+        seen.update(params)
+        return _Resp(_records(t, x=[0, 0, 7], n_x=[1, 0, 2], n_rows=[1, 1, 5]))
+    monkeypatch.setattr(elia.requests, "get", get)
+    args = ("https://x", "ods209", None, {"api_x": "x"}, t[0], t[-1])
+    full = elia._export_year(*args)
+    assert list(full.columns) == ["x"]
+    assert full["x"].iloc[0] == 0 and np.isnan(full["x"].iloc[1])   # a real 0 stays, an unpublished one does not
+    assert full["x"].iloc[2] == 7                                   # history: unchanged
+    assert np.isnan(elia._export_year(*args, partial=True)["x"].iloc[2])   # live: 2 regions of 5 is not a total
+    assert "count(api_x) as n_x" in seen["select"] and "count(*) as n_rows" in seen["select"]
+
+
+def test_live_wind_adds_tomorrow_and_leaves_the_cache_alone(cfg, monkeypatch):
+    broken = False
+    start, end = pd.Timestamp("2026-12-20", tz="UTC"), pd.Timestamp("2026-12-26", tz="UTC")
+    f = "dayahead11hforecast"
+
+    def fake(base, ds, where, fields, a, b, partial=False):
+        idx = pd.date_range(a, b, freq="15min", tz="UTC", inclusive="left")
+        if ds == "ods031":     # history, plus old values for tomorrow
+            return pd.DataFrame({f: 100.0}, index=idx[(idx < "2026-12-23") | (idx >= "2026-12-25")])
+        if ds == "ods086":
+            if broken:
+                raise ConnectionError
+            return pd.DataFrame({f: np.where(idx < pd.Timestamp("2026-12-23", tz="UTC"), np.nan, 200.0)}, index=idx)
+        return pd.DataFrame()
+    monkeypatch.setattr(elia, "_export_year", fake)
+    monkeypatch.setitem(cfg.raw["elia"], "technologies", ["wind"])
+    col = f"elia_wind_{f}"
+    live_df = elia.fetch_elia(cfg, start, end, live=True)[col]
+    assert live_df.loc["2026-12-25"].eq(200).all() and live_df.loc["2026-12-21"].eq(100).all()
+    assert list((cfg.path("raw_dir") / "elia").iterdir()) == []
+    broken = True              # the old values of ods031 must not replace a failed download
+    assert elia.fetch_elia(cfg, start, end, live=True)[col].index.max() < pd.Timestamp("2026-12-24", tz="UTC")
+
+
+def test_year_cached_before_31_december_is_fetched_again():
+    idx = pd.date_range("2026-01-01", "2026-12-31 23:45", freq="15min", tz="UTC")
+    full = pd.DataFrame({"measured": 1.0}, index=idx)
+    future_rows = full.where(np.asarray(idx < pd.Timestamp("2026-12-30", tz="UTC"))[:, None])
+    assert elia._year_complete(full, 2026, "ods209")
+    assert not elia._year_complete(full.loc[:"2026-12-27"], 2026, "ods209")
+    assert not elia._year_complete(future_rows, 2026, "ods209")      # rows up to 31 Dec, but no actuals yet
+    assert elia._year_complete(full.loc[:"2026-10-25"], 2026, "ods032")  # closed dataset
+
+
+def test_unfinished_cached_year_survives_a_failed_download(cfg, monkeypatch):
+    idx = pd.date_range("2024-01-01", "2024-12-20", freq="1h", tz="UTC")
+    f = cfg.path("raw_dir") / "elia" / "wind_ods031_2024.parquet"
+    f.parent.mkdir()
+    pd.DataFrame({"measured": 5.0}, index=idx).to_parquet(f)
+    monkeypatch.setitem(cfg.raw["elia"], "technologies", ["wind"])
+    args = (cfg, pd.Timestamp("2024-01-01", tz="UTC"), pd.Timestamp("2024-12-31", tz="UTC"))
+
+    def fail(*a, **k):
+        raise ConnectionError
+    for download in (fail, lambda *a, **k: pd.DataFrame()):
+        monkeypatch.setattr(elia, "_export_year", download)
+        assert elia.fetch_elia(*args)["elia_wind_measured"].notna().sum() == len(idx)
+        assert len(pd.read_parquet(f)) == len(idx)
+
+
+def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch):
+    from energy_forecast.data import commodities, entsoe_extra, entsoe_source, jao_source, weather
+    start, end = pd.Timestamp("2026-12-20", tz="UTC"), pd.Timestamp("2026-12-22", tz="UTC")
+    idx = pd.date_range(start, end, freq="1h", tz="UTC", inclusive="left")
+    one = lambda c: pd.DataFrame({c: 1.0}, index=idx)  # noqa: E731
+    monkeypatch.setattr(entsoe_source, "fetch_entsoe", lambda *a: one("price_da"))
+    monkeypatch.setattr(weather, "fetch_weather", lambda *a, **k: one("w_x"))
+    monkeypatch.setattr(commodities, "fetch_commodities", lambda *a: one("ttf_gas"))
+    monkeypatch.setattr(elia, "fetch_elia", lambda *a, live=False: one("elia_live" if live else "elia"))
+    for m, name in ((entsoe_extra, "fetch_entsoe_extra"), (jao_source, "fetch_jao")):
+        monkeypatch.setattr(m, name, lambda *a: pytest.fail("candidate source queried"))
+    assert list(bd.build_dataset(cfg, start, end, save=False, live=True)) == ["price_da", "w_x", "ttf_gas", "elia_live"]
