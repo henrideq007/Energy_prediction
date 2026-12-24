@@ -70,7 +70,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 1. [agent] If D-33 is accepted: confirm on the pinned library versions, make `predict` build the two
    families, enable them by default, re-run the full backtest, retrain.
 2. [agent] Ablate the EDA candidates (residual load × lagged gas, RES share, gas regime) with `run_ablation.py`.
-3. [agent] T55: backtest metrics split by sub-period (rising-gas H2 2026) — Phase 4, Medium.
+3. T55 done, merged (PR #14): `reports/market_periods.md`. Price MAE ~10 in calm winter, ~20-23 since March; trees ~20 €/MWh
+   too low in Oct 2026 and level with ridge in H2; follow-up idea there. Predictions of the leaderboard run exist only on Henri's laptop.
 4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, ≥ 10 days after the
    repaired check is merged.
 5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).

@@ -3,6 +3,7 @@
     energy-forecast fetch       download & assemble the raw dataset (needs ENTSOE_API_KEY)
     energy-forecast validate    clean + validate -> dataset_clean.parquet + reports/validation_report.md
     energy-forecast backtest    walk-forward comparison of all models -> reports/leaderboard.md
+    energy-forecast periods     split the last backtest by market period, from its saved predictions
     energy-forecast train       fit the best model per target on all history -> models/
     energy-forecast predict     live 24h forecast for tomorrow (or --date) -> forecasts/
     energy-forecast explain     SHAP drivers of the price -> reports/shap_price_da.png
@@ -59,6 +60,14 @@ def cmd_backtest(cfg: Config, a) -> None:
     return board
 
 
+def cmd_periods(cfg: Config, a) -> None:
+    from energy_forecast.periods import CSV_NAME, split_saved_run
+
+    table = split_saved_run(cfg)
+    table.to_csv(cfg.path("reports_dir") / CSV_NAME, index=False)
+    print(table.drop(columns="run_id").round(3).to_string(index=False))
+
+
 def cmd_train(cfg: Config, a) -> None:
     from energy_forecast.train import train_final
 
@@ -92,7 +101,7 @@ def cmd_demo(cfg: Config, a) -> None:
     raw = copy.deepcopy(cfg.raw)
     for k in ("processed_dir", "reports_dir", "models_dir", "forecasts_dir"):
         raw["paths"][k] = raw["paths"][k] + "/demo"
-    raw["split"]["backtest"].update(first_test_month="2025-07", n_folds=a.folds or 3)
+    raw["split"]["backtest"].update(first_test_month="2025-07", n_folds=a.folds or 3, periods=[])
     raw["split"].update(test_start="2025-07-01")
     dcfg = Config(raw)
     print("=== DEMO on SYNTHETIC data — numbers are NOT real market results ===")
@@ -118,6 +127,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("fetch"); s.add_argument("--start"); s.add_argument("--end")
     s.add_argument("--weather-source", choices=["archive", "historical_forecast"], default=None)
     sub.add_parser("validate")
+    sub.add_parser("periods")
     for name in ("backtest", "demo"):
         s = sub.add_parser(name)
         s.add_argument("--targets", nargs="+"); s.add_argument("--models", nargs="+"); s.add_argument("--folds", type=int)
@@ -137,7 +147,7 @@ def main(argv: list[str] | None = None) -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     cfg = load_config(a.config)
-    {"fetch": cmd_fetch, "validate": cmd_validate, "backtest": cmd_backtest, "train": cmd_train,
+    {"fetch": cmd_fetch, "validate": cmd_validate, "backtest": cmd_backtest, "periods": cmd_periods, "train": cmd_train,
      "predict": cmd_predict, "explain": cmd_explain, "demo": cmd_demo}[a.cmd](cfg, a)
 
 

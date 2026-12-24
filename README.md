@@ -84,6 +84,7 @@ src/energy_forecast/
   split.py                  train/val/test + walk-forward folds
   models/registry.py        model zoo (baselines -> GBMs)
   metrics.py                MAE, RMSE, sMAPE, rMAE, direction accuracy, peak-hour hit
+  periods.py                the same metrics split by market period
   backtest.py · train.py · predict.py · explain.py · cli.py
 api/app.py                  FastAPI service (/health, /models, /forecast)
 notebooks/01_eda.py         exploratory analysis
@@ -94,6 +95,8 @@ data/ models/ reports/ forecasts/   generated outputs (git-ignored)
 
 ## Results
 Run `python -m energy_forecast backtest` → `reports/leaderboard.md`. Real-data results will be added here and in Notion once the first fetch is done. (The `demo` command uses synthetic data — its numbers are not market results.)
+
+How the models behave in calm, volatile and rising-gas months: [`reports/market_periods.md`](reports/market_periods.md).
 
 ## License
 MIT
