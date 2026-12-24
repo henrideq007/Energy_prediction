@@ -1,32 +1,20 @@
 # D-16 leakage check without the laptop: are tomorrow's TSO forecasts published before the issue time?
-# Runs scripts/check_publication_times.py several times a day and keeps one growing CSV
-# in the GitHub release "pubtimes" (asset publication_times.csv).
-# Target local check times (Brussels): 09:45, 10:15, 10:50 (just before the D-29 11:00 cut-off),
-# 11:05, 11:15, 12:00, 18:30.
-# GitHub cron is UTC and does not follow DST, so both the winter (CET) and summer (CEST)
-# schedules are listed; the script records the actual local time of each check.
-# GitHub may delay scheduled runs by a few minutes at busy times.
+# Runs scripts/check_publication_times.py and keeps one growing CSV in the GitHub release
+# "pubtimes" (asset publication_times.csv).
+#
+# GitHub starts scheduled runs of this repository 2 to 20 hours late (Nov-Dec 2026), so no cron line
+# can aim at 10:50. Instead one run is requested every hour and the script decides:
+#   - a run that starts between 07:00 and 12:20 Brussels waits and checks at the --at times below
+#     (just before the D-29 11:00 cut-off, around the 11:11 live job, and at 12:20 as reference);
+#   - any other run checks once, only if the last check is more than 3 hours old.
+# While one run waits, "concurrency" keeps the next one pending and cancels the others: cancelled
+# runs in the Actions tab are normal.
 name: Publication times (D-16)
 
 on:
   workflow_dispatch:
   schedule:
-    # winter (CET = UTC+1)
-    - cron: "45 8 * * *"
-    - cron: "15 9 * * *"
-    - cron: "50 9 * * *"
-    - cron: "5 10 * * *"
-    - cron: "15 10 * * *"
-    - cron: "0 11 * * *"
-    - cron: "30 17 * * *"
-    # summer (CEST = UTC+2)
-    - cron: "45 7 * * *"
-    - cron: "15 8 * * *"
-    - cron: "50 8 * * *"
-    - cron: "5 9 * * *"
-    - cron: "15 9 * * *"
-    - cron: "0 10 * * *"
-    - cron: "30 16 * * *"
+    - cron: "17 * * * *"
 
 permissions:
   contents: write
@@ -38,7 +26,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 350   # 07:00 -> 12:20 plus margin (GitHub limit: 360)
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -58,18 +46,40 @@ jobs:
           fi
           echo "ENTSOE_API_KEY is set (${#ENTSOE_API_KEY} characters)."
       - name: Restore previous log
+        id: restore
         run: |
           exec > >(tee -a run.log) 2>&1
-          gh release download pubtimes -p publication_times.csv -D reports --clobber || echo "first run"
+          # Any doubt stops the run: starting a new file would overwrite the whole log.
+          # "gh release upload --clobber" deletes before it uploads, hence the .bak.csv copy.
+          if names=$(gh release view pubtimes --json assets --jq '.assets[].name' 2>view.err); then
+            for f in publication_times.csv publication_times.bak.csv; do
+              if grep -qx "$f" <<< "$names"; then
+                gh release download pubtimes -p "$f" -O restored.csv --clobber
+                break
+              fi
+            done
+            [ -s restored.csv ] || { echo "release pubtimes exists but holds no log"; exit 1; }
+            mkdir -p reports && cp restored.csv reports/publication_times.csv
+          elif grep -q "release not found" view.err; then
+            echo "no release yet: first run"
+          else
+            cat view.err; exit 1
+          fi
       - name: Check
         env:
           ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
-        run: python scripts/check_publication_times.py 2>&1 | tee -a run.log
+        run: |
+          set -o pipefail
+          python scripts/check_publication_times.py --at 10:30 10:50 11:05 11:20 11:45 12:20 2>&1 | tee -a run.log
       - name: Publish log
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' && hashFiles('reports/publication_times.csv') != '' }}
         run: |
           exec > >(tee -a run.log) 2>&1
+          cmp -s restored.csv reports/publication_times.csv && { echo "no new check"; exit 0; }
           gh release view pubtimes >/dev/null 2>&1 || \
             gh release create pubtimes --prerelease --title "Publication-time log (D-16)" --notes "Appended by publication-times.yml."
+          cp reports/publication_times.csv publication_times.bak.csv
+          gh release upload pubtimes publication_times.bak.csv --clobber
           gh release upload pubtimes reports/publication_times.csv --clobber
 
       - name: Report the error (visible in the run summary)
