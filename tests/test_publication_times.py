@@ -58,7 +58,7 @@ def test_append_rows_keeps_schema(tmp_path):
 
 
 # --------------------------------------------------------------------------- Elia
-def test_count_elia_points_groups_and_filters():
+def test_fetch_elia_day_groups_and_filters():
     calls = []
 
     def get(url, headers=None, timeout=None, params=None):
@@ -406,7 +406,7 @@ def _plan(now: str, last: str | None = None) -> list[str]:
 
 def test_plan_checks():
     assert _plan("2026-12-01 07:10", "2026-12-01 06:30") == TARGETS  # waits, whatever the last check
-    assert _plan("2026-12-01 10:55") == ["11:05", "12:20"]  # late start: only what is left
+    assert _plan("2026-12-01 10:55") == ["10:55", "11:05", "12:20"]  # late start: now, then what is left
     assert _plan("2026-12-01 06:59", "2026-12-01 03:00") == ["06:59"]  # outside the window: one check
     assert _plan("2026-12-01 12:25", "2026-12-01 12:20") == []  # log recent enough
     assert _plan("2026-12-01 18:30", "2026-12-01 12:20") == ["18:30"]
@@ -428,3 +428,22 @@ def test_last_check_time_and_wait(tmp_path):
     pubtimes.wait_until(NOW + pd.Timedelta(minutes=12), clock=lambda: clock[0],
                         sleep=lambda s: clock.__setitem__(0, clock[0] + pd.Timedelta(seconds=s)))
     assert clock[0] == NOW + pd.Timedelta(minutes=12)
+
+
+def test_odd_empty_elia_answer_does_not_decide_the_verdict():
+    rows = _versions(12, [("10:50", "b"), ("12:20", "b")])
+    rows.append(rows[0] | {"checked_at_local": "2026-11-05 18:13", "delivery_day": "2026-11-06",
+                           "status": "not_published", "fingerprint": ""})
+    assert pubtimes.summarise(pd.DataFrame(rows), cutoff=11).loc[0, "verdict"] == "before cut-off"
+
+
+def test_rows_are_stamped_when_the_answer_arrives():
+    minutes = iter(range(100))
+
+    def clock():
+        return NOW + pd.Timedelta(minutes=next(minutes))
+
+    rows = pubtimes.check_entsoe(NOW, ["BE"], client=FakeEntsoe(), clock=clock)
+    assert [r["checked_at_local"][-5:] for r in rows] == ["10:50", "10:51", "10:52", "10:53"]
+    late = {"get": lambda *a, **k: FakeResponse(content=THE_XML), "clock": lambda: NOW + pd.Timedelta(minutes=11)}
+    assert {r["checked_at_local"][-5:] for r in pubtimes.check_the(NOW, **late)} == {"11:01"}

@@ -76,8 +76,8 @@ Only series available before the 11:00 issue time (D-29) may be used as same-tim
   near-real-time ones: `ods086` (wind) and `ods210` (solar, filter `region='Belgium' and
   gridconnectiontype='Total'`). `ods210` replaced `ods087`, which Elia discontinued on 26 Oct 2026: every
   solar check up to the switch is an `error: HTTPError` row.
-- **Versions:** Elia fills `dayahead11hforecast` up to six days ahead (seen on 24 Dec 2026), long before the
-  11AM run of D-1 can exist, so "available" does not mean that run is out. `fingerprint` (hash of the day's values) and `daily_mwh`
+- **Versions:** Elia fills `dayahead11hforecast` ahead of time (wind up to six days ahead, seen on 24 Dec 2026), before
+  the 11AM run of D-1 can exist, so "available" does not mean that run is out. `fingerprint` (hash of the day's values) and `daily_mwh`
   show when the values change.
 - A source that fails (network, missing key, missing package) gets `error: ...` rows; the other sources
   still run. `--sources entsoe elia the jao` and `--zones` restrict a manual run.

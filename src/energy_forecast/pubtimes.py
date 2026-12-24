@@ -19,7 +19,7 @@ CSV schema (rows are only ever appended; `append_rows` adds the last two columns
 Sources (each is an isolated function: one failing source never stops the others):
     entsoe  ENTSO-E A65 load fc, A69 wind/solar fc, A71 generation fc, A44 day-ahead prices
     elia    Elia near-real-time wind/solar datasets, "day-ahead 11AM" run (+ latest day-ahead run).
-            The "11AM" field is filled up to six days ahead, so "available" alone does not prove that the
+            The "11AM" field is filled days ahead (wind: six), so "available" alone does not prove that the
             11AM run is out: the fingerprint shows when the final version arrives.
     the     THE (German gas hub) daily VTP average price, gas days today-1 and today
     jao     JAO Core final flow-based domain, min/max BE net position for D+1
@@ -52,6 +52,7 @@ DEFAULT_ZONES = ("BE", "FR", "NL", "DE_LU")
 UA = {"User-Agent": "energy-forecast-research/0.1"}
 
 Row = dict[str, Any]
+Clock = Callable[[], pd.Timestamp]
 
 # --------------------------------------------------------------------------- ENTSO-E
 ENTSOE_SERIES = {
@@ -125,8 +126,12 @@ def next_delivery_day(now: pd.Timestamp) -> pd.Timestamp:
 
 
 # --------------------------------------------------------------------------- checks
-def check_entsoe(now: pd.Timestamp, zones: Iterable[str], client: Any = None) -> list[Row]:
-    """ENTSO-E series for D+1. A missing API key / missing package gives error rows, not an exception."""
+def check_entsoe(now: pd.Timestamp, zones: Iterable[str], client: Any = None, clock: Clock | None = None) -> list[Row]:
+    """ENTSO-E series for D+1. A missing API key / missing package gives error rows, not an exception.
+
+    With `clock` (here and in the other checks) a row is stamped when its answer arrives, not at `now`:
+    data that came in at 11:01 must never look like a 10:59 observation.
+    """
     d1 = next_delivery_day(now)
     start, end = d1, d1 + pd.DateOffset(days=1)  # calendar day: 23/25 h on DST days
     zones = list(zones)
@@ -151,7 +156,7 @@ def check_entsoe(now: pd.Timestamp, zones: Iterable[str], client: Any = None) ->
             except Exception as exc:  # network/API errors are logged, not fatal
                 status = "not_published" if _is_no_data(exc) else _error(exc)
                 n = 0
-            rows.append(_row(now, d1, z, name, status, n))
+            rows.append(_row(clock() if clock else now, d1, z, name, status, n))
     return rows
 
 
@@ -184,18 +189,19 @@ def fingerprint(values: dict[str, float]) -> str:
 
 
 def check_elia(now: pd.Timestamp, base_url: str = ELIA_DEFAULT_BASE_URL,
-               get: Callable[..., Any] = requests.get) -> list[Row]:
+               get: Callable[..., Any] = requests.get, clock: Clock | None = None) -> list[Row]:
     """Elia wind/solar forecast runs for delivery day D+1 (Brussels), with the version of the values."""
     d1 = next_delivery_day(now)
     rows = []
     for name, ds, field, where in ELIA_SERIES:
         try:
             v = fetch_elia_day(base_url, ds, field, d1, get=get, where=where)
+            t = clock() if clock else now
             if v:
-                rows.append(_row(now, d1, "BE", name, "available", len(v), fingerprint(v),
+                rows.append(_row(t, d1, "BE", name, "available", len(v), fingerprint(v),
                                  round(sum(v.values()) / 4, 1)))
             else:
-                rows.append(_row(now, d1, "BE", name, "not_published"))
+                rows.append(_row(t, d1, "BE", name, "not_published"))
         except Exception as exc:
             rows.append(_row(now, d1, "BE", name, _error(exc)))
     return rows
@@ -211,7 +217,7 @@ def the_rows(now: pd.Timestamp, prices: pd.Series) -> list[Row]:
     return rows
 
 
-def check_the(now: pd.Timestamp, get: Callable[..., Any] = requests.get) -> list[Row]:
+def check_the(now: pd.Timestamp, get: Callable[..., Any] = requests.get, clock: Clock | None = None) -> list[Row]:
     """THE daily VTP average price for gas days today-1 and today (delivery_day = gas day)."""
     today = now.tz_convert(TZ).tz_localize(None).normalize()
     try:
@@ -222,10 +228,11 @@ def check_the(now: pd.Timestamp, get: Callable[..., Any] = requests.get) -> list
         prices = parse_the_xml(r.content)
     except Exception as exc:
         return [_row(now, g, THE_ZONE, THE_SERIES, _error(exc)) for g in (today - pd.Timedelta(days=1), today)]
-    return the_rows(now, prices)
+    return [r | {"checked_at_local": f"{clock():%Y-%m-%d %H:%M}"} if clock else r for r in the_rows(now, prices)]
 
 
-def check_jao(now: pd.Timestamp, client: Any = None, zone: str = JAO_ZONE) -> list[Row]:
+def check_jao(now: pd.Timestamp, client: Any = None, zone: str = JAO_ZONE,
+              clock: Clock | None = None) -> list[Row]:
     """JAO Core final flow-based domain (min/max net position) for D+1."""
     d1 = next_delivery_day(now)
     try:
@@ -235,10 +242,10 @@ def check_jao(now: pd.Timestamp, client: Any = None, zone: str = JAO_ZONE) -> li
             client = JaoPublicationToolPandasClient()
         x = client.query_minmax_np(pd.Timestamp(d1.date(), tz=TZ))
     except Exception as exc:
-        return [_row(now, d1, zone, JAO_SERIES, "not_published" if _is_no_data(exc) else _error(exc))]
+        return [_row(clock() if clock else now, d1, zone, JAO_SERIES, "not_published" if _is_no_data(exc) else _error(exc))]
     col = f"min{zone}"
     n = 0 if x is None or len(x) == 0 or col not in x else int(pd.to_numeric(x[col], errors="coerce").notna().sum())
-    return [_row(now, d1, zone, JAO_SERIES, "available" if n > 0 else "not_published", n)]
+    return [_row(clock() if clock else now, d1, zone, JAO_SERIES, "available" if n > 0 else "not_published", n)]
 
 
 def _fallback_series(source: str, zones: list[str], now: pd.Timestamp) -> list[tuple[Any, str, str]]:
@@ -259,16 +266,16 @@ def run_checks(sources: Iterable[str] = SOURCES, zones: Iterable[str] = DEFAULT_
                checkers: dict[str, Callable[[pd.Timestamp, list[str]], list[Row]]] | None = None) -> list[Row]:
     """Run every requested source; a source that raises gets error rows and the others still run.
 
-    Without `now`, each source is stamped when it starts, so a slow source does not make the next one
-    look earlier than it was.
+    Without `now`, every row carries the time at which its answer arrived.
     """
     fixed = None if now is None else now.tz_convert(TZ)
+    clock: Clock | None = None if fixed is not None else lambda: pd.Timestamp.now(tz=TZ)
     zones = list(zones)
     default: dict[str, Callable[[pd.Timestamp, list[str]], list[Row]]] = {
-        "entsoe": lambda t, zs: check_entsoe(t, zs),
-        "elia": lambda t, zs: check_elia(t, base_url=elia_base_url),
-        "the": lambda t, zs: check_the(t),
-        "jao": lambda t, zs: check_jao(t),
+        "entsoe": lambda t, zs: check_entsoe(t, zs, clock=clock),
+        "elia": lambda t, zs: check_elia(t, base_url=elia_base_url, clock=clock),
+        "the": lambda t, zs: check_the(t, clock=clock),
+        "jao": lambda t, zs: check_jao(t, clock=clock),
     }
     checkers = {**default, **(checkers or {})}
     rows: list[Row] = []
@@ -324,7 +331,7 @@ def plan_checks(now: pd.Timestamp, targets: Iterable[str], wait_from: str,
     start = pd.Timestamp(f"{now:%Y-%m-%d} {_hhmm(parse_cutoff(wait_from))}", tz=TZ)
     todo = [t for t in at if t >= now]
     if now >= start and todo:
-        return todo
+        return todo if len(todo) == len(at) else [now, *todo]  # late start: do not lose the present moment
     if last_check is not None and now - last_check < pd.Timedelta(minutes=min_gap_min):
         return []
     return [now]
@@ -410,7 +417,8 @@ def summarise(log_df: pd.DataFrame, cutoff: int | str, min_days: int = MIN_DAYS)
     "day-ahead 11AM" run is issued AT 11:00 and is expected to fail the strict 11:00 reading.
         only errors         every check failed: the check itself is broken
         insufficient data   fewer than `min_days` valid days
-        after cut-off       ever not published at a check at/after the cut-off, or never there before it
+        after cut-off       never there before the cut-off, or (except Elia, compared by version) ever not
+                            published at a check at/after it
         before cut-off      there before the cut-off on EVERY valid day
         mixed               otherwise: before the cut-off on some days only -> not safe
     Only "before cut-off" allows using the series as a same-time feature (D-16).
@@ -441,10 +449,11 @@ def summarise(log_df: pd.DataFrame, cutoff: int | str, min_days: int = MIN_DAYS)
         if series.startswith(VERSIONED_PREFIX):
             v = _final_versions(g, cut)
             n_valid, n_ok, final_by = len(v), int(v["ok"].sum()), v["first_seen"].max()
+            late_missing = False  # the version comparison covers it; an odd empty answer must not decide
         else:
             last = g[g["window"]].sort_values("checked").groupby("delivery")["avail"].last()
             n_valid, n_ok = len(last), int(last.sum())
-        late_missing = bool((~g["avail"] & ~g["pre"]).any())
+            late_missing = bool((~g["avail"] & ~g["pre"]).any())
         if n_valid < min_days:
             verdict = "insufficient data"
         elif late_missing or n_ok == 0:
