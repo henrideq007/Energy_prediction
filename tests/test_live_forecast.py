@@ -53,11 +53,13 @@ def live(cfg, data, monkeypatch):
     """Trained models + a fake download; returns run(now, df=..., **kw)."""
     train_final(cfg, data.loc[: "2024-08-10"], model_override="ridge")
 
-    def run(now=ON_TIME, df=None, day=DAY, **kw):
+    def run(now=ON_TIME, df=None, day=DAY, error=None, **kw):
         calls = {}
 
         def fake_build(cfg_, **k):
             calls.update(k)
+            if error is not None:
+                raise error
             return as_known_at_issue(data) if df is None else df
 
         clock = iter(now if isinstance(now, list) else [now] * 10)
@@ -154,11 +156,40 @@ def test_autumn_day_only_excuses_the_unknowable_price_lag():
 
 
 # --------------------------------------------------------------------------- models usable at 11:00
-def test_model_reading_the_18h_run_is_refused_before_downloading(cfg, live, data, monkeypatch):
+def test_model_reading_the_18h_run_is_refused_before_downloading(cfg, live, data):
     train_final(cfg, data.loc[: "2024-08-10"], targets=["gen_solar"], model_override="tso_forecast")
-    monkeypatch.setattr(bd, "build_dataset", lambda *a, **k: pytest.fail("downloaded anyway"))
     with pytest.raises(LiveForecastError, match=r"18:00: gen_solar \(tso_forecast\)"):
-        predict.check_bundles(predict._load_bundles(cfg), cfg.all_targets)
+        live(error=AssertionError("downloaded anyway"))
+
+
+def test_failed_download_is_a_clear_refusal_without_the_url(cfg, live):
+    with pytest.raises(LiveForecastError, match="a data source failed: ConnectionError") as e:
+        live(error=ConnectionError("https://x?securityToken=SECRET"))
+    assert "SECRET" not in str(e.value) and e.value.__suppress_context__
+    with pytest.raises(LiveForecastError, match="no day-ahead price for BE"):
+        live(error=RuntimeError("ENTSO-E returned no day-ahead price for BE"))
+    assert saved(cfg) == []
+
+
+def test_empty_entsoe_price_is_named(cfg, monkeypatch):
+    from energy_forecast.data import entsoe_source
+    monkeypatch.setattr(entsoe_source, "_client", lambda: None)
+    monkeypatch.setattr(entsoe_source, "_cached_fetch", lambda *a: pd.DataFrame())
+    with pytest.raises(RuntimeError, match="no day-ahead price for BE"):
+        entsoe_source.fetch_entsoe(cfg, pd.Timestamp("2026-12-01", tz="UTC"), pd.Timestamp("2026-12-02", tz="UTC"))
+
+
+def test_live_weather_skips_the_candidate_points(cfg, monkeypatch):
+    from energy_forecast.data import weather
+    idx = pd.date_range("2026-12-20", periods=3, freq="1h", tz="UTC")
+    monkeypatch.setattr(weather, "_fetch_location", lambda url, la, lo, v, p: pd.DataFrame(1.0, index=idx, columns=v))
+    cols = weather.fetch_weather(cfg, idx[0], idx[-1], source="live").columns
+    assert len(cols) and all(c.startswith("w_") for c in cols)
+
+
+def test_no_model_at_all_is_refused(cfg):
+    with pytest.raises(LiveForecastError, match="no trained models"):
+        predict._load_bundles(cfg)
 
 
 def test_missing_model_is_refused(cfg, live):
@@ -241,9 +272,29 @@ def test_live_wind_adds_tomorrow_and_leaves_the_cache_alone(cfg, monkeypatch):
 
 
 def test_year_cached_before_31_december_is_fetched_again():
-    part = pd.DataFrame({"x": 1.0}, index=pd.date_range("2026-01-01", "2026-12-27", freq="1h", tz="UTC"))
-    full = pd.DataFrame({"x": 1.0}, index=pd.date_range("2026-01-01", "2026-12-31 23:45", freq="15min", tz="UTC"))
-    assert not elia._year_complete(part, 2026) and elia._year_complete(full, 2026)
+    idx = pd.date_range("2026-01-01", "2026-12-31 23:45", freq="15min", tz="UTC")
+    full = pd.DataFrame({"measured": 1.0}, index=idx)
+    future_rows = full.where(np.asarray(idx < pd.Timestamp("2026-12-30", tz="UTC"))[:, None])
+    assert elia._year_complete(full, 2026, "ods209")
+    assert not elia._year_complete(full.loc[:"2026-12-27"], 2026, "ods209")
+    assert not elia._year_complete(future_rows, 2026, "ods209")      # rows up to 31 Dec, but no actuals yet
+    assert elia._year_complete(full.loc[:"2026-10-25"], 2026, "ods032")  # closed dataset
+
+
+def test_unfinished_cached_year_survives_a_failed_download(cfg, monkeypatch):
+    idx = pd.date_range("2024-01-01", "2024-12-20", freq="1h", tz="UTC")
+    f = cfg.path("raw_dir") / "elia" / "wind_ods031_2024.parquet"
+    f.parent.mkdir()
+    pd.DataFrame({"measured": 5.0}, index=idx).to_parquet(f)
+    monkeypatch.setitem(cfg.raw["elia"], "technologies", ["wind"])
+    args = (cfg, pd.Timestamp("2024-01-01", tz="UTC"), pd.Timestamp("2024-12-31", tz="UTC"))
+
+    def fail(*a, **k):
+        raise ConnectionError
+    for download in (fail, lambda *a, **k: pd.DataFrame()):
+        monkeypatch.setattr(elia, "_export_year", download)
+        assert elia.fetch_elia(*args)["elia_wind_measured"].notna().sum() == len(idx)
+        assert len(pd.read_parquet(f)) == len(idx)
 
 
 def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch):

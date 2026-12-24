@@ -78,9 +78,18 @@ def mask_unpublished(df: pd.DataFrame, fields: Iterable[str], partial: bool = Fa
     return df.drop(columns=[c for c in df.columns if c.startswith("n_")])
 
 
-def _year_complete(df: pd.DataFrame, year: int) -> bool:
-    """A cached year is reusable only if it reaches 31 December (it may have been written mid-year)."""
-    return df.empty or df.index.max() >= pd.Timestamp(f"{year}-12-31 23:00", tz="UTC")
+# Datasets that will not grow any more: last hour they hold
+CLOSED = {"ods032": pd.Timestamp("2026-10-25 22:00", tz="UTC")}
+
+
+def _year_complete(df: pd.DataFrame, year: int, ds: str) -> bool:
+    """A cached year is final only if actuals reach its last hour: it may have been written mid-year, and
+    Elia also returns rows for hours to come."""
+    last = min(pd.Timestamp(f"{year}-12-31 23:00", tz="UTC"), CLOSED.get(ds, pd.Timestamp.max.tz_localize("UTC")))
+    if df.empty:
+        return True
+    done = df["measured"].last_valid_index()
+    return done is not None and done >= last
 
 
 def _export_year(base_url: str, ds: str, where: str | None, fields: dict, y_start: pd.Timestamp,
@@ -131,9 +140,9 @@ def fetch_elia(cfg: Config, start: pd.Timestamp, end: pd.Timestamp, live: bool =
         for ds, where, fields in DATASETS[tech]:
             for y in range(start.year, end.year + 1):
                 f = cache / f"{tech}_{ds}_{y}.parquet"
+                cached = pd.read_parquet(f) if f.exists() and y < this_year else pd.DataFrame()
                 if f.exists() and y < this_year:
-                    cached = pd.read_parquet(f)
-                    if _year_complete(cached, y):
+                    if _year_complete(cached, y, ds):
                         parts.append(cached)
                         continue
                 a = max(start, pd.Timestamp(f"{y}-01-01", tz="UTC"))
@@ -143,8 +152,11 @@ def fetch_elia(cfg: Config, start: pd.Timestamp, end: pd.Timestamp, live: bool =
                     df = _export_year(ecfg["base_url"], ds, where, fields, a, b)
                 except Exception as exc:
                     log.warning("Elia %s %s %s failed: %s", tech, ds, y, exc)
+                    parts.append(cached)  # an unfinished year is better than none
                     continue
-                if not live:
+                if df.empty and not cached.empty:
+                    df = cached
+                elif not live:
                     df.to_parquet(f)
                 if not df.empty:
                     parts.append(df)

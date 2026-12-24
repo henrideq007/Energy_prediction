@@ -43,7 +43,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - **Live forecast (branch `claude/project-thread-g30v1l`, 2026-12-24):** `predict` issues between 11:00 and 12:00 from
   complete inputs or stops; wind/solar for tomorrow from ods086/ods210; `tso_forecast` no longer picked by `train`
   (D-32 Proposed). `models-latest` must be retrained after the merge: the current solar/total models are refused.
-  Never run end to end yet: ENTSO-E is unreachable from cloud sessions.
+  Never run end to end yet: ENTSO-E is unreachable from cloud sessions. Unknown: when `ods210` gets tomorrow's solar
+  11AM values. It is not pre-filled like wind, so if it is late, `predict` refuses (the pubtimes log will tell).
 
 ## Open questions (Henri decides)
 - D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?

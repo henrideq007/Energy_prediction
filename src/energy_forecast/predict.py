@@ -1,6 +1,6 @@
 """Live 24h forecast for delivery day D (default: tomorrow, Europe/Brussels).
 
-Live flow:  ENTSO-E (last ~35 days + load forecast for D) + Elia 11AM wind/solar run + Open-Meteo forecast
+Live flow:  ENTSO-E (last ~35 days + load forecast for D) + Elia wind/solar forecasts + Open-Meteo forecast
             -> clean -> features -> saved models -> forecasts/forecast_<D>.csv/.json
 
 A live forecast is issued on D-1 between 11:00 (issue time, D-29) and 12:00 (SDAC gate closure), from
@@ -35,7 +35,7 @@ def _load_bundles(cfg: Config) -> dict:
     for f in sorted(cfg.path("models_dir").glob("*.joblib")):
         bundles[f.stem] = joblib.load(f)
     if not bundles:
-        raise FileNotFoundError("No trained models in models/ — run `energy-forecast train` first.")
+        raise LiveForecastError("no trained models in models/ — run `energy-forecast train` first.")
     return bundles
 
 
@@ -92,6 +92,17 @@ def missing_inputs(rows: pd.DataFrame, raw: pd.DataFrame, bundles: Mapping[str, 
         if gap.any():
             out[f] = int(gap.sum())
     return out
+
+
+def _failing_module(exc: BaseException) -> str:
+    """Deepest module of this package in the traceback of `exc`, e.g. `weather`."""
+    tb, name = exc.__traceback__, "unknown"
+    while tb:
+        mod = tb.tb_frame.f_globals.get("__name__", "")
+        if mod.startswith("energy_forecast."):
+            name = mod.rsplit(".", 1)[-1]
+        tb = tb.tb_next
+    return name
 
 
 # --------------------------------------------------------------------------- forecast
@@ -151,8 +162,13 @@ def predict_live(cfg: Config, day: date | None = None, allow_off_schedule: bool 
     check_bundles(_load_bundles(cfg), cfg.all_targets)  # before the slow downloads
     d0 = pd.Timestamp(day).tz_localize(tz).tz_convert("UTC")
     end = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize(tz).tz_convert("UTC")
-    df = build_dataset(cfg, start=d0 - pd.Timedelta(days=HISTORY_DAYS), end=end,
-                       weather_source="live", save=False, live=True)
+    try:
+        df = build_dataset(cfg, start=d0 - pd.Timedelta(days=HISTORY_DAYS), end=end,
+                           weather_source="live", save=False, live=True)
+    except Exception as exc:
+        # only our own RuntimeErrors are quoted: other messages can hold a URL with the ENTSO-E token
+        why = str(exc) if type(exc) is RuntimeError else type(exc).__name__
+        raise LiveForecastError(f"a data source failed: {why} (in {_failing_module(exc)}).") from None
     out = predict_from_frame(cfg, df, day, strict=True)
     if not allow_off_schedule:
         check_issue_window(cfg, day, pd.Timestamp.now(tz=tz))  # the downloads may have run past noon

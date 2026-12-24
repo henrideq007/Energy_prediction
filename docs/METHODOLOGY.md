@@ -96,6 +96,7 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 **Live forecast: complete and on time, or not issued.** `energy-forecast predict` stops with
 `FORECAST NOT ISSUED: <reason>` (exit code 2, nothing saved) when:
 - it is not between 11:00 and 12:00 Brussels on D-1 (checked at the start and again before saving);
+- a data source fails;
 - a target has no model, or its model reads `fc_*` (published ~18:00 on D-1);
 - any model input has no value for any hour of D. Tomorrow's forecasts are checked before cleaning, so a
   hole is not interpolated. One exception: `price_da_lag24` at the last hour of the 25-h autumn day.
@@ -126,7 +127,7 @@ mentions remain baseline-only (D-16/D-29), and any driver it suggests still need
 
 A model is promoted to production only if, on the walk-forward backtest:
 1. its rMAE < 1 (beats weekly naive) **and** it beats `naive_day`;
-2. for production targets, it is compared with `tso_forecast`, an upper reference: published ~18:00 on D-1, it
-   cannot be issued live. `train` picks the best model usable at 11:00 (D-32, Proposed), even when
-   `tso_forecast` scores better (solar 175 vs 168 MW, total 716 vs 566 MW, run `20261122-1954-8772`);
+2. for production targets, it beats `tso_forecast` (otherwise just use the TSO forecast).
+   Proposed change, already in `train` (D-32): `tso_forecast` is only a reference, since it is published ~18:00
+   on D-1 and cannot be issued live, so the best model usable at 11:00 is used instead;
 3. its error is stable across months (check `backtest_fold_metrics.csv`).

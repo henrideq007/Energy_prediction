@@ -10,13 +10,12 @@ Interactive, started by Henri. Branch `claude/project-thread-g30v1l`.
 
 ## Done
 - See METHODOLOGY §3 (live rules), DATA_SOURCES (Elia live data), D-32 (Proposed).
-- Elia yearly cache: a year saved before 31 December is downloaded again. Without this, the first run of
+- Elia yearly cache: a year whose actuals stop before 31 December is downloaded again; the cached file is kept if that fails. Without this, the first run of
   January 2027 would have frozen 2026 at its last December download.
 
 ## Checked
 - Replay of 2 to 18 Dec 2026 on `data-latest`, with later data blanked and models trained up to 30 Nov: 17 of 17 days
-  issued, 24 hours, four targets. MAE: price 37.6 EUR/MWh, solar 90, wind 186, total 738 MW (last week's
-  values: 104.4, 293, 1955, 1007). 17 days only, observed-weather bias as in the backtest: not a performance claim.
+  issued, 24 hours, four targets. (One-off script, no accuracy claim.)
 - Same replay without tomorrow's wind: refused, naming the wind input.
 - Elia queried live at 21:47 Brussels: wind and solar complete for 2026-12-25.
 
