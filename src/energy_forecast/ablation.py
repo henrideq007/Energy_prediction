@@ -7,6 +7,9 @@ seed, fold), so an interrupted run resumes and extra seeds only cost their own f
 The reference `base` holds no candidate family at all, not even the adopted ones (D-33): to test a new family on
 top of them, compare `nb_fc+elia_live+<new>` with `nb_fc+elia_live`.
 
+A default column can be tested too: the feature set "base-<column>" is `base` without it. Its dMAE
+is still the effect of HAVING the column (default minus reduced matrix), so the same rule applies.
+
 Verdict rule, fixed before the first run (D-15): KEEP a family only if, for BOTH gradient-boosting
 models, the mean fold MAE goes down AND a majority of the folds improves. Otherwise DROP.
 Fold MAEs are averaged over seeds first, because the seed alone moves the MAE.
@@ -32,12 +35,13 @@ from energy_forecast.split import Fold, walk_forward
 log = logging.getLogger(__name__)
 
 BASE = "base"
+WITHOUT = BASE + "-"   # prefix of the feature sets that remove one default column
 ABLATION_MODELS = ("xgboost", "lightgbm")
 
 
 @dataclass(frozen=True)
 class Job:
-    features: str   # BASE, a family, or several families joined by "+"
+    features: str   # BASE, a family, several families joined by "+", or "base-<default column>"
     model: str
     seed: int
     fold: str
@@ -49,14 +53,26 @@ class Job:
 _STATE: dict = {}   # filled before the worker processes fork: X (all families), y, folds, columns per feature set
 
 
+def _families(feature_sets: Sequence[str]) -> list[str]:
+    return sorted({f for s in feature_sets if s != BASE and not s.startswith(WITHOUT) for f in s.split("+")})
+
+
 def feature_columns(df: pd.DataFrame, X: pd.DataFrame, feature_sets: Sequence[str], policy: dict,
                     tz: str) -> dict[str, list[str]]:
-    """Columns of each feature set: the default matrix plus the columns of its families, in a fixed order."""
-    all_families = sorted({f for s in feature_sets if s != BASE for f in s.split("+")})
-    fam_cols = {f: list(candidate_features(df, [f], policy, tz).columns) for f in all_families}
+    """Columns of each feature set: the default matrix plus the columns of its families (or minus one)."""
+    fam_cols = {f: list(candidate_features(df, [f], policy, tz).columns) for f in _families(feature_sets)}
     extra = {c for cols in fam_cols.values() for c in cols}
     default = [c for c in X.columns if c not in extra]
-    return {s: default + ([] if s == BASE else [c for f in s.split("+") for c in fam_cols[f]]) for s in feature_sets}
+    out = {}
+    for s in feature_sets:
+        if s.startswith(WITHOUT):
+            removed = s.removeprefix(WITHOUT)
+            if removed not in default:
+                raise ValueError(f"{s}: {removed} is not a default feature")
+            out[s] = [c for c in default if c != removed]
+        else:
+            out[s] = default + ([] if s == BASE else [c for f in s.split("+") for c in fam_cols[f]])
+    return out
 
 
 def _fit_predict(job: Job, cache: Path) -> Job:
@@ -83,7 +99,7 @@ def run_ablation(cfg: Config, df: pd.DataFrame, feature_sets: Sequence[str], cac
     target, bt, fc = cfg["targets"]["price"], cfg["split"]["backtest"], cfg["forecast"]
     policy = cfg["candidate_features"]
     feature_sets = list(dict.fromkeys([BASE, *feature_sets]))
-    families = sorted({f for s in feature_sets if s != BASE for f in s.split("+")})
+    families = _families(feature_sets)
     X, y = make_xy(df, target, tz=cfg.tz, min_lag_actuals=fc["min_lag_actuals_h"],
                    min_lag_prices=fc["min_lag_prices_h"], candidate_families=families, candidate_policy=policy)
     bad = leakage_check(X)
@@ -111,12 +127,13 @@ def run_ablation(cfg: Config, df: pd.DataFrame, feature_sets: Sequence[str], cac
 
 
 def fold_deltas(preds: pd.DataFrame) -> pd.DataFrame:
-    """MAE per features x model x fold (averaged over seeds) and its change against BASE (negative = better)."""
+    """MAE per features x model x fold (averaged over seeds) and the effect of the signal (negative = it helps)."""
     ae = preds.assign(ae=(preds["y"] - preds["p"]).abs())
     mae = ae.groupby(["features", "model", "seed", "fold"])["ae"].mean().groupby(["features", "model", "fold"]).mean()
     out = mae.rename("MAE").reset_index()
     base = out[out["features"] == BASE].set_index(["model", "fold"])["MAE"]
     out["dMAE"] = out["MAE"] - base.reindex(pd.MultiIndex.from_frame(out[["model", "fold"]])).to_numpy()
+    out.loc[out["features"].str.startswith(WITHOUT), "dMAE"] *= -1   # removal: default minus reduced matrix
     return out
 
 
@@ -126,7 +143,7 @@ def bootstrap_ci(preds: pd.DataFrame, features: str, model: str, tz: str, n: int
     sub = preds[(preds["model"] == model) & preds["features"].isin([BASE, features])]
     ae = (sub["y"] - sub["p"]).abs()
     hourly = ae.groupby([sub.index, sub["features"]]).mean().unstack()
-    diff = hourly[features] - hourly[BASE]
+    diff = (hourly[features] - hourly[BASE]) * (-1 if features.startswith(WITHOUT) else 1)
     daily = diff.groupby(diff.index.tz_convert(tz).date).agg(["sum", "count"]).to_numpy()
     pick = np.random.default_rng(seed).integers(0, len(daily), (n, len(daily)))
     s = daily[pick].sum(axis=1)

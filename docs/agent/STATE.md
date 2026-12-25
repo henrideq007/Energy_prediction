@@ -15,8 +15,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
   ENTSO-E `fc_*` (6PM run) are **baseline-only** (`tso_forecast`); `features.leakage_check()` rejects them.
-- Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo/THE daily (Oct 2021 →) + IMF monthly proxy
-  2019 → Sep 2021 (35% of hours, flagged — do not call it "TTF" in analyses); `eua_carbon` = EEX + ETC ratio.
+- Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo TTF daily from 2019 in the 2026-12-20
+  data, THE as filler (the IMF monthly proxy before Oct 2021 only affects older versions, incl. the EDA); `eua_carbon` = EEX + ETC ratio.
 - Backtest after D-29 (Henri, run `20261122-1954-8772`, Nov 2025 → Oct 2026): price XGBoost MAE 17.99 €/MWh,
   rMAE 0.49 (naive_day 28.87); wind LightGBM 207 MW beats `tso_forecast` 244; solar/total `tso_forecast` still best
   (but 18:00 run = upper bound, T50).
@@ -29,13 +29,14 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - **Ablation (T56, 2026-12-24, `reports/ablation/README.md`, `scripts/run_ablation.py`):** 12 folds, 3 seeds, XGBoost +
   LightGBM. D-33 (accepted, confirmed on XGBoost 3.2.0: 18.36 → 17.93, 3 seeds): `nb_fc` + `elia_live` (−0.45 / −0.34 €/MWh). `elia_live` = `elia_other` without the solar
   week-ahead run Elia stopped on 2026-10-25. `nb_actual` passes the rule only through Oct 2026 → not proposed. Drop the rest.
+- **EDA signals (2026-12-25, `reports/ablation_signals/README.md`):** residual load × gas and gas regime dropped; `res_share_fc`
+  (already a default feature) has no measurable benefit but stays. `run_ablation.py` can now remove a default column (`base-<col>`).
 - **Baseline drift explained (2026-12-25, `docs/METHODOLOGY.md` 6):** price XGBoost 17.99 → 18.34 = data +0.17 (Nov file had
   0 MW solar forecast on 28-31 Oct), XGBoost 3.5.0 +0.06 (within noise), luck of the draw +0.12. Reference on the 20 Dec data, 3.2.0: 18.27
   (6 seeds). D-34 Proposed: pinned versions. The leaderboard still holds the November run; re-run it on current data.
 - **EDA (T11, on main)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
-  Candidate ablations (D-15): residual load × lagged gas, RES share, gas-level/regime feature.
 - **Publication-time check repaired (T53, 2026-12-24, branch `claude/project-thread-ojftqp`):** up to then the log had
   one usable day (GitHub starts crons 2-20 h late) and no solar row (ods087 discontinued → ods210). The new workflow asks
   for a run every hour and waits for 10:30 … 12:20; Elia rows carry a fingerprint, because the 11AM field is
@@ -73,7 +74,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 ## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
 1. [agent] After D-33 is merged: commit the full ranking with the new price features (price XGBoost 17.94, seed 42), then
    retrain `models-latest`. No live run has been tested with the new inputs (ENTSO-E is unreachable from the cloud).
-2. [agent] Ablate the EDA candidates (residual load × lagged gas, RES share, gas regime) with `run_ablation.py`.
+2. EDA candidates: done, nothing to adopt (`reports/ablation_signals/README.md`).
 3. T55 done, merged (PR #14): `reports/market_periods.md`. Price MAE ~10 in calm winter, ~20-23 since March; trees ~20 €/MWh
    too low in Oct 2026 and level with ridge in H2; follow-up idea there. Predictions of the leaderboard run exist only on Henri's laptop.
 4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, ≥ 10 days after the

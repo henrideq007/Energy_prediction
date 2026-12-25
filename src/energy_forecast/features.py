@@ -15,7 +15,7 @@ Each row t of the output describes delivery hour t; the target is y(t).
 
 Adopted candidate families (D-33, config `features.price_families`) enter the price models through `feature_options()`.
 The other candidate families (`nb_`, `unav_`, `xch_`, `fb_`, `cap_BE_`, `hydro_res_`, other `elia_` runs, `wfr_`,
-`cmd_`) stay OUT of the default matrix (D-24). `candidate_features()` (T45) builds them on request,
+`cmd_`, `sig_`) stay OUT of the default matrix (D-24). `candidate_features()` (T45) builds them on request,
 with the publication lags of `config.yaml > candidate_features`, for the D-15 ablation.
 `CANDIDATE_MIN_LAG_H` is the hard safety floor that `leakage_check()` enforces whatever the config says.
 """
@@ -43,7 +43,7 @@ PRICE_LAGS = (24, 48, 72, 168)
 ACTUAL_LAGS = (48, 72, 168)
 
 # --------------------------------------------------------------------------- candidates (T45)
-CANDIDATE_PREFIXES = ("nb_", "unav_", "xch_", "fb_", "cap_BE_", "hydro_res_", "elia_", "wfr_", "cmd_", "nuc_")
+CANDIDATE_PREFIXES = ("nb_", "unav_", "xch_", "fb_", "cap_BE_", "hydro_res_", "elia_", "wfr_", "cmd_", "nuc_", "sig_")
 
 # Hydro reservoirs (DP-044): weekly value of week W, forward-filled hourly. Observed value-change stamps
 # (local Brussels time, dataset of Nov 2026) - FR: Monday 01:00 x210, Monday 00:00 x175, Sunday 23:00 x19;
@@ -86,6 +86,7 @@ CANDIDATE_MIN_LAG_H: tuple[tuple[str, int], ...] = (
     (r"^elia_.+_measured$", 48),                      # estimated actuals
     (r"^cmd_gas_storage", 48),                        # AGSI: gas day X out ~18:00 CET X+1 and revised later;
                                                       # stamped X+2 00:00 UTC -> lag 0 would use D-2 (out after issue)
+    (r"^sig_(resload_x_gas|gas_level|gas_vs_90d)$", 0),   # built from default inputs known at the issue time only
     (r"^cmd_", 0),                                    # market closes already shifted by commodities.publication_lag_days
 )
 _LAG_SUFFIX = re.compile(r"^(?P<base>.+)_lag(?P<h>\d+)$")
@@ -120,8 +121,31 @@ def nuclear_gap_proxy(df: pd.DataFrame, lag_h: int = 48) -> pd.Series:
     return df["cap_BE_nuclear"] - df["gen_nuclear"].shift(lag_h)
 
 
+GAS_LEVEL_BOUNDS = (25.0, 50.0, 100.0)   # EUR/MWh, the gas price bins of the EDA merit-order table (T11)
+
+
+def residual_load_forecast(df: pd.DataFrame) -> pd.Series:
+    """Load forecast minus the Elia 11AM wind and solar forecasts; NaN where Elia has no history."""
+    return df["load_forecast"] - (df[SOLAR_FC] + df[WIND_FC])
+
+
+def gas_level(gas: pd.Series) -> pd.Series:
+    """Gas price regime 0..3 (below 25, 25-50, 50-100, 100 EUR/MWh and above); NaN stays NaN."""
+    return pd.Series(np.digitize(gas, GAS_LEVEL_BOUNDS), index=gas.index, dtype=float).where(gas.notna())
+
+
+def gas_vs_90d(gas: pd.Series) -> pd.Series:
+    """Gas price relative to its trailing 90-day mean: above 1 = rising market. NaN for the first 28 days."""
+    return gas / gas.rolling(24 * 90, min_periods=24 * 28).mean()
+
+
 PROXIES: dict[str, tuple[tuple[str, ...], Callable[[pd.DataFrame], pd.Series]]] = {
     "nuc_BE_gap_proxy_lag48": (("cap_BE_nuclear", "gen_nuclear"), lambda d: nuclear_gap_proxy(d, 48)),
+    # EDA signals. `ttf_gas` is stored with its publication lag, so row t holds the latest close known at issue
+    "sig_resload_x_gas": (("load_forecast", SOLAR_FC, WIND_FC, "ttf_gas"),
+                          lambda d: residual_load_forecast(d) / 1000 * d["ttf_gas"]),   # GW x EUR/MWh
+    "sig_gas_level": (("ttf_gas",), lambda d: gas_level(d["ttf_gas"])),
+    "sig_gas_vs_90d": (("ttf_gas",), lambda d: gas_vs_90d(d["ttf_gas"])),
 }
 
 
@@ -262,7 +286,7 @@ def build_features(df: pd.DataFrame, tz: str = "Europe/Brussels", min_lag_actual
     # leakage-safe inputs only (Elia 11AM run); NaN where Elia has no history (solar before Oct 2020)
     if {"load_forecast", SOLAR_FC, WIND_FC}.issubset(df.columns):
         res = df[SOLAR_FC] + df[WIND_FC]
-        X["residual_load_fc"] = df["load_forecast"] - res
+        X["residual_load_fc"] = residual_load_forecast(df)
         X["res_share_fc"] = res / df["load_forecast"]
     if {"ttf_gas", "eua_carbon"}.issubset(df.columns):
         # Approx. short-run marginal cost of a CCGT (efficiency ~50%, 0.37 tCO2/MWh_el)
