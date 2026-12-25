@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-24 by agent (T54 merged in PR #10; T56 ablation results)_
+_Last updated: 2026-12-25 by agent (D-35 gas-relative price model)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -11,8 +11,12 @@ accepted 2026-12-24. Phase 2 EDA = T11, on main via PR #7 (merged 2026-12-02).
 Phase 1 still open on one exit criterion: publication times (pubtimes log ready, T53 in Backlog).
 
 ## What is true right now
-- **Ranking with D-33 (run `20261225-0019-7069`, the current `reports/leaderboard.csv`):** price XGBoost 17.94, LightGBM 18.12, random
-  forest 19.27, ridge 19.75 €/MWh. The next backtest line describes the same data without D-33; production is identical.
+- **Price model = `xgboost_gas_ratio` (D-35, accepted 2026-12-25):** XGBoost on price ÷ running cost of a gas plant
+  (`models/gas_relative.py`, `reports/gas_models/README.md`). P10/P90 on the same scale. If gas or carbon is missing, `predict` switches
+  to fallback models trained without them and writes it in the forecast JSON. Live from the first retrain after the merge.
+- **Current ranking (run `20261225-0853-b5c8`, D-33 inputs):** price `xgboost_gas_ratio` 16.39, XGBoost 17.94, LightGBM 18.12, random
+  forest 19.27, ridge 19.75 €/MWh. The "Leaderboard" line below is the same data without D-33; production is identical.
+- P10-P90 covers 66% of hours, not 80% (64-66% with either form): the range is too narrow. Not fixed.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.

@@ -10,7 +10,7 @@ import joblib
 import pandas as pd
 
 from energy_forecast.config import Config
-from energy_forecast.features import feature_options, make_xy, with_baseline_columns
+from energy_forecast.features import feature_options, make_xy, with_baseline_columns, without_gas
 from energy_forecast.models import get_model
 
 log = logging.getLogger(__name__)
@@ -32,6 +32,28 @@ def pick_best(cfg: Config, target: str, default: str = "lightgbm") -> str:
     return default
 
 
+def interval_model(name: str) -> str:
+    """LightGBM quantile model on the same scale as the point model `name` (a quantile of price / cost, times
+    the cost, is the quantile of the price)."""
+    _, sep, form = name.partition("_gas_")
+    return f"lightgbm{sep}{form}"
+
+
+def _fit(cfg: Config, target: str, X: pd.DataFrame, y: pd.Series, name: str) -> dict:
+    """Point model `name`, plus the P10 / P90 models for the price."""
+    model = get_model(name, target, X.columns, random_state=cfg["random_state"])
+    model.fit(X, y)
+    bundle = {"model": model, "features": list(X.columns), "target": target, "model_name": name}
+    if target == cfg["targets"]["price"]:
+        bundle["quantiles"] = {}
+        for q in cfg["models"]["quantiles"]:
+            if q == 0.5:
+                continue
+            qm = get_model(interval_model(name), target, X.columns, random_state=cfg["random_state"], quantile=q)
+            bundle["quantiles"][q] = qm.fit(X, y)
+    return bundle
+
+
 def train_final(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None,
                 model_override: str | None = None) -> dict:
     out_dir = cfg.path("models_dir")
@@ -41,22 +63,15 @@ def train_final(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None,
         X, y = make_xy(df, target, **feature_options(cfg, target))
         name = model_override or pick_best(cfg, target)
         Xm = with_baseline_columns(X, df, name)  # fc_* only for the tso_forecast baseline (D-29)
-        model = get_model(name, target, Xm.columns, random_state=cfg["random_state"])
-        model.fit(Xm, y)
-        bundle = {"model": model, "features": list(Xm.columns), "target": target, "model_name": name}
-
-        if target == cfg["targets"]["price"]:
-            # Prediction interval: LightGBM quantile models (P10 / P90)
-            bundle["quantiles"] = {}
-            for q in cfg["models"]["quantiles"]:
-                if q == 0.5:
-                    continue
-                qm = get_model("lightgbm", target, X.columns, random_state=cfg["random_state"], quantile=q)
-                qm.fit(X, y)
-                bundle["quantiles"][q] = qm
+        bundle = _fit(cfg, target, Xm, y, name)
+        no_gas = without_gas(Xm.columns)
+        if len(no_gas) < Xm.shape[1]:
+            # used by `predict` on days when the gas or carbon price is missing (D-35)
+            bundle["fallback"] = _fit(cfg, target, Xm[no_gas], y, name.partition("_gas_")[0])
 
         joblib.dump(bundle, out_dir / f"{target}.joblib")
-        meta = {"target": target, "model": name, "n_rows": len(X), "n_features": X.shape[1],
+        meta = {"target": target, "model": name, "fallback": bundle.get("fallback", {}).get("model_name"),
+                "n_rows": len(X), "n_features": X.shape[1],
                 "train_start": str(X.index.min()), "train_end": str(X.index.max()),
                 "trained_utc": datetime.now(timezone.utc).isoformat()}
         (out_dir / f"{target}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")

@@ -1,4 +1,4 @@
-# Backtest leaderboard — run `20261225-0019-7069` (data: real)
+# Backtest leaderboard — run `20261225-0853-b5c8` (data: real)
 
 Walk-forward, expanding window, monthly folds. Lower MAE/RMSE/rMAE is better; rMAE < 1 means the model beats the weekly seasonal-naive baseline.
 
@@ -39,6 +39,7 @@ Walk-forward, expanding window, monthly folds. Lower MAE/RMSE/rMAE is better; rM
 
 | model | MAE | RMSE | rMAE | sMAPE % | DirAcc | PeakHit |
 |---|---|---|---|---|---|---|
+| xgboost_gas_ratio | 16.39 | 27.85 | 0.449 | 26.7 | 0.839 | 0.827 |
 | xgboost | 17.94 | 29.22 | 0.491 | 27.8 | 0.828 | 0.825 |
 | lightgbm | 18.12 | 29.43 | 0.496 | 28.0 | 0.829 | 0.814 |
 | random_forest | 19.27 | 31.11 | 0.528 | 29.4 | 0.843 | 0.792 |

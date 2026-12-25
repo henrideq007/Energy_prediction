@@ -76,7 +76,22 @@ Code: `src/energy_forecast/models/gas_relative.py`.
 - `gas_weight` was added after the first results. Its first version was wrong (weights so small that the trees could not split) and was
   replaced before this page was written; the other variants were not touched.
 - Observed weather makes every error optimistic, for all models alike.
-- Only the point forecast was tested. The P10-P90 interval still comes from ordinary LightGBM models.
-- **Not in production.** The variants are in the model registry but in no list of `config.yaml`, so `backtest` and `train` ignore them.
-  Adoption needs Henri's decision, then: the config change, a new leaderboard, a retrain, the interval models made consistent, and a
-  fallback for a missing gas or carbon price: this model refuses to forecast without them.
+- The P10-P90 range is still too narrow (see below).
+
+## Adoption (D-35, accepted by Henri on 25 Dec 2026)
+`xgboost_gas_ratio` with the D-33 data is the price model from the first retrain after the merge. The full ranking (run `20261225-0853-b5c8`,
+seed 42) gives 16.39 €/MWh, against 17.94 for XGBoost and 19.75 for ridge; `train` picks the first of that ranking.
+Two checks, `python scripts/check_gas_switch.py` (seed 42, D-33 data, `switch_checks.csv`):
+
+**P10-P90 range.** The two quantile models now also work on price ÷ gas cost. Rule fixed before the run: the lower pinball loss.
+
+| Range models | Pinball loss | Hours inside (ideal 80%) | Below P10 / above P90 (ideal 10% each) | Mean width, €/MWh | Point forecast inside |
+|---|---|---|---|---|---|
+| Ordinary LightGBM | 4.58 | 65% | 13% / 22% | 40.4 | 93% |
+| **Price ÷ gas cost** | **4.15** | 66% | 14% / 20% | 37.7 | 97% |
+
+Better, but the range holds only two hours in three with either form. It should not be read as an 80% range until it is calibrated.
+
+**Fallback when the gas or carbon price is missing.** The model divides by that price, so `predict` then uses ordinary models trained without
+gas and carbon, for all targets, and writes it in the forecast file. MAE over the year, normal → fallback: price 16.39 → 18.08 €/MWh, solar
+169 → 170, wind 207 → 208, total 711 → 716 MW. Gas counts as missing after 10 days without a quote, carbon after 50.

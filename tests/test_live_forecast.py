@@ -1,6 +1,8 @@
 """Live forecast: only inputs available before noon, a complete forecast or a clear refusal."""
 
 import copy
+import json
+import shutil
 
 import joblib
 import numpy as np
@@ -30,12 +32,24 @@ def data():
     return df
 
 
-@pytest.fixture
-def cfg(tmp_path):
+def _cfg(folder):
     raw = copy.deepcopy(load_config().raw)
     for k in ("processed_dir", "reports_dir", "models_dir", "forecasts_dir", "raw_dir"):
-        raw["paths"][k] = str(tmp_path / k)
+        raw["paths"][k] = str(folder / k)
     return Config(raw)
+
+
+@pytest.fixture
+def cfg(tmp_path):
+    return _cfg(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def trained(data, tmp_path_factory):
+    """Folder of the trained models, fitted once for the module."""
+    c = _cfg(tmp_path_factory.mktemp("trained"))
+    train_final(c, data.loc[: "2024-08-10"], model_override="ridge")
+    return c.path("models_dir")
 
 
 def as_known_at_issue(df, day=DAY):
@@ -51,9 +65,9 @@ def as_known_at_issue(df, day=DAY):
 
 
 @pytest.fixture
-def live(cfg, data, monkeypatch):
+def live(cfg, data, trained, monkeypatch):
     """Trained models + a fake download; returns run(now, df=..., **kw)."""
-    train_final(cfg, data.loc[: "2024-08-10"], model_override="ridge")
+    shutil.copytree(trained, cfg.path("models_dir"), dirs_exist_ok=True)
 
     def run(now=ON_TIME, df=None, day=DAY, error=None, **kw):
         calls = {}
@@ -99,11 +113,43 @@ def test_on_time_run_gives_24_hours_for_the_four_targets(cfg, live):
     assert saved(cfg) == [f"forecast_{DAY}.csv", f"forecast_{DAY}.json"]
 
 
-@pytest.mark.parametrize("column", [*ELIA_11H, "load_forecast", "ttf_gas", "w_brussels_temperature_2m", "price_da_FR"])
+@pytest.mark.parametrize("column", [*ELIA_11H, "load_forecast", "w_brussels_temperature_2m", "price_da_FR"])
 def test_missing_input_stops_the_run(cfg, live, data, column):
     with pytest.raises(LiveForecastError, match=column):
         live(df=as_known_at_issue(data).drop(columns=column))
     assert saved(cfg) == []
+
+
+def test_missing_gas_or_carbon_price_uses_the_fallback_models(cfg, live, data):
+    train_final(cfg, data.loc[: "2024-08-10"], targets=["price_da"], model_override="xgboost_gas_ratio")
+    b = joblib.load(cfg.path("models_dir") / "price_da.joblib")
+    assert {m.form for m in [b["model"], *b["quantiles"].values()]} == {"ratio"}    # range on the same scale
+    assert {q: m.regressor.alpha for q, m in b["quantiles"].items()} == {0.1: 0.1, 0.9: 0.9}
+    assert b["fallback"]["model_name"] == "xgboost" and set(b["fallback"]["quantiles"]) == {0.1, 0.9}
+    assert set(b["features"]) - set(b["fallback"]["features"]) == {"ttf_gas", "eua_carbon", "ccgt_srmc"}
+
+    path = cfg.path("forecasts_dir") / f"forecast_{DAY}.json"
+    normal = live()[0]
+    assert json.loads(path.read_text())["fallback"] is None
+    for column in ("ttf_gas", "eua_carbon"):
+        df = as_known_at_issue(data)
+        df[column] = np.nan
+        out = live(df=df)[0]
+        assert len(out) == 24 and np.isfinite(out.filter(regex="_(pred|p10|p90)$").to_numpy()).all()
+        assert not np.allclose(out["price_da_pred"], normal["price_da_pred"])
+        assert column in json.loads(path.read_text())["fallback"]
+    # the fallback does not excuse any other hole
+    with pytest.raises(LiveForecastError, match="load_forecast"):
+        live(df=df.drop(columns="load_forecast"))
+
+
+def test_models_saved_without_a_fallback_still_refuse(cfg, live, data):
+    for f in cfg.path("models_dir").glob("*.joblib"):
+        b = joblib.load(f)
+        del b["fallback"]
+        joblib.dump(b, f)
+    with pytest.raises(LiveForecastError, match="ttf_gas"):
+        live(df=as_known_at_issue(data).drop(columns="ttf_gas"))
 
 
 def test_short_hole_in_tomorrows_forecast_is_not_interpolated(cfg, live, data):
