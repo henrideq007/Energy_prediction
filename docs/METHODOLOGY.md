@@ -138,3 +138,29 @@ A model is promoted to production only if, on the walk-forward backtest:
    Proposed change, already in `train` (D-32): `tso_forecast` is only a reference, since it is published ~18:00
    on D-1 and cannot be issued live, so the best model usable at 11:00 is used instead;
 3. its error is stable across months and market periods (check `backtest_fold_metrics.csv` and `backtest_period_metrics.csv`).
+
+## 6. Reproducibility and noise
+
+A backtest number depends on the code, the dataset, the seed, the model libraries and the operating system.
+- **Libraries**: scikit-learn, LightGBM and XGBoost are pinned in `pyproject.toml` (D-34). With the same data and seed,
+  XGBoost 3.2.0 and 3.5.0 give predictions that differ by 4 €/MWh on average per hour, about as much as a change of seed, for a similar MAE.
+- **Dataset**: `data-latest` is overwritten every week, and sources revise their history. Each line of
+  `reports/experiments.jsonl` records the dataset fingerprint, seed and versions. Different fingerprint = numbers not
+  directly comparable. The old file itself is not kept, so the fingerprint shows a change but cannot undo it.
+- **Seed noise**: over 6 seeds, the 12-month price MAE of XGBoost has a standard deviation of about 0.1 €/MWh (range up
+  to 0.5). The seed does not give the same random draws on Windows and Linux. Do not read a single-seed difference
+  below about 0.3 €/MWh as a result: compare several seeds, as `scripts/run_ablation.py --seeds 42 43 44` does.
+
+Price XGBoost, recorded run `20261122-1954-8772` against the data of 20 Dec 2026 (6 seeds per case, Linux):
+
+| MAE, €/MWh | XGBoost 3.2.0 | XGBoost 3.5.0 |
+|---|---|---|
+| Data of Nov 2026 | 18.11 (recorded run on Windows, seed 42: 17.99) | 18.16 |
+| Data of 20 Dec 2026 | 18.27 | 18.34 |
+
+The data effect (+0.17) comes from 28-31 Oct 2026. The November file held 0 MW for the Elia solar forecast on these
+four days, because the forecast was not yet published when the data were downloaded. With the real forecast the model
+predicts prices far too low there, so the error rises: the wrong input had hidden a model weakness. The gas series also
+changed (THE and IMF, now mostly Yahoo TTF). All data changes outside these four days, gas included, net to about
+-0.03 over the year, with larger opposite moves in single months. Every gas price used is dated D-2
+or earlier, so it is known at 11:00 on D-1 in both files.
