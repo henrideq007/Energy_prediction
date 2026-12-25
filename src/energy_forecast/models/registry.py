@@ -17,6 +17,8 @@ from sklearn.linear_model import RidgeCV
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from energy_forecast.models.gas_relative import FORMS, GasRelativeRegressor
+
 MODEL_DESCRIPTIONS = {
     "naive_day": "Baseline: value of the most recent valid lag (24h for prices, 48h for actuals).",
     "seasonal_naive_week": "Baseline: same hour one week earlier (lag 168h).",
@@ -25,6 +27,11 @@ MODEL_DESCRIPTIONS = {
     "random_forest": "Bagged decision trees; robust non-linear benchmark.",
     "lightgbm": "Gradient-boosted trees (LightGBM); usually the strongest tabular model.",
     "xgboost": "Gradient-boosted trees (XGBoost); alternative GBM implementation.",
+    # Tested in reports/gas_models, not in the config model lists: `backtest` and `train` ignore them unless asked
+    "xgboost_gas_ratio": "XGBoost on the price divided by the running cost of a gas plant.",
+    "xgboost_gas_spread": "XGBoost on the price minus the running cost of a gas plant.",
+    "lightgbm_gas_ratio": "LightGBM on the price divided by the running cost of a gas plant.",
+    "lightgbm_gas_spread": "LightGBM on the price minus the running cost of a gas plant.",
 }
 
 TSO_COLUMN = {"gen_solar": "fc_solar", "gen_wind": "fc_wind", "gen_total": "fc_gen_total"}
@@ -55,6 +62,11 @@ def _smallest_lag_col(X_cols, target: str) -> str | None:
 
 
 def get_model(name: str, target: str, X_cols, random_state: int = 42, quantile: float | None = None):
+    inner, _, form = name.partition("_gas_")
+    if form in FORMS and inner in ("xgboost", "lightgbm"):
+        if target != "price_da":
+            raise ValueError(f"{name} only makes sense for price_da, not {target}")
+        return GasRelativeRegressor(get_model(inner, target, X_cols, random_state, quantile), form)
     week = f"{target}_lag168"
     if name == "naive_day":
         return ColumnBaseline(_smallest_lag_col(X_cols, target), week)
