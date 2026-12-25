@@ -3,7 +3,7 @@
 Quantile models fitted on the past are too sure of themselves: their range holds fewer hours than it says. The fix
 is measured, not assumed: forecast the latest months out of sample, see how far the prices fell outside the range,
 and move both ends outwards by the distance that would have given the promised share. One shift for both ends ("joint")
-proved steadier than one per end: see reports/range_calibration/README.md.
+scored better than one per end on the year used to choose: see reports/range_calibration/README.md.
 
 Distances are counted in a `scale`, so that the shift grows with the uncertainty or the price level of the hour:
   eur     EUR/MWh, the same shift for every hour
@@ -64,11 +64,12 @@ def apply_shifts(lo: pd.Series, hi: pd.Series, unit: pd.Series, shifts: tuple[fl
 def recent_folds(index: pd.DatetimeIndex, months: int, tz: str) -> list[Fold]:
     """The latest `months` complete months plus the current one, each forecast from the data before it.
 
-    Fewer when the history is short: the first two months are only trained on.
+    Fewer when the history is short (the first two months are only trained on) or when a month has no usable hour.
     """
     first, last = (t.tz_convert(tz).tz_localize(None).to_period("M") for t in (index[0], index[-1]))
     start = max(last - months, first + 2)
-    return list(walk_forward(index, str(start), (last - start).n + 1, tz=tz)) if start <= last else []
+    # one call per month: walk_forward stops at the first empty month
+    return [f for m in pd.period_range(start, last, freq="M") for f in walk_forward(index, str(m), 1, tz=tz)]
 
 
 def out_of_sample(make_model: Callable[[float], object], X: pd.DataFrame, y: pd.Series, folds: Iterable[Fold],
@@ -83,7 +84,12 @@ def out_of_sample(make_model: Callable[[float], object], X: pd.DataFrame, y: pd.
 
 def calibrate(make_model: Callable[[float], object], X: pd.DataFrame, y: pd.Series, q_lo: float, q_hi: float,
               months: int, scale: str, joint: bool, tz: str) -> dict | None:
-    """Shifts for the range of `make_model(q_lo)`, `make_model(q_hi)`, measured on the latest months; None = too little data."""
+    """Shifts for the range of `make_model(q_lo)`, `make_model(q_hi)`, measured on the latest months; None = too little data.
+
+    `scale` cost becomes width for models that do not know the cost (the fallback models, D-35).
+    """
+    if scale == "cost" and COST not in X:
+        scale = "width"
     oos = recent_folds(X.index, months, tz)
     if sum(len(f.test_idx) for f in oos) < MIN_HOURS:
         log.warning("Price range left uncalibrated: fewer than %d hours to measure it on", MIN_HOURS)
@@ -91,6 +97,8 @@ def calibrate(make_model: Callable[[float], object], X: pd.DataFrame, y: pd.Seri
     p = out_of_sample(make_model, X, y, oos, (q_lo, q_hi))
     unit = range_scale(p[q_lo], p[q_hi], X[COST].loc[p.index] if COST in X else None, scale)
     shifts = fit_shifts(p["y"], p[q_lo], p[q_hi], unit, q_lo, q_hi, joint)
+    if not np.isfinite(shifts).all():
+        raise ValueError(f"range calibration on {scale} gave {shifts}: missing values in the price or the scale")
     raw = range_metrics(p["y"], p[q_lo], p[q_hi], q_lo, q_hi)["inside"]
     log.info("Price range: %.0f%% of %d hours inside before calibration, shifts %.3f / %.3f x %s", 100 * raw, len(p), *shifts, scale)
     return {"scale": scale, "shifts": shifts, "hours": len(p), "inside_before": round(raw, 3),

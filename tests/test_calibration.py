@@ -80,6 +80,29 @@ def test_recent_folds_are_local_months_after_two_of_training():
     assert recent_folds(IDX[:24 * 40], 12, TZ) == []
 
 
+def test_an_empty_month_is_skipped_not_the_end():
+    loc = IDX.tz_convert(TZ)
+    names = [f.name for f in recent_folds(IDX[loc.month != 5], 3, TZ)]
+    assert names == ["2024-04", "2024-06", "2024-07"]
+
+
+def test_models_without_the_cost_are_calibrated_on_width(too_narrow):
+    y, _, _, cost = too_narrow
+
+    class Flat(Fixed):
+        def predict(self, X):
+            return np.full(len(X), 100.0 * self.k)
+    cal = calibrate(lambda q: Flat(0.95 if q == 0.1 else 1.1, []), pd.DataFrame({"x": cost}), y, 0.1, 0.9, 3, "cost", True, TZ)
+    assert cal["scale"] == "width"
+
+
+def test_missing_values_never_give_a_silent_empty_range(too_narrow):
+    y, _, _, cost = too_narrow
+    X = pd.DataFrame({"ccgt_srmc": cost.where(cost.index.hour != 3)})
+    with pytest.raises(ValueError, match="missing values"):
+        calibrate(lambda q: Fixed(1, []), X, y, 0.1, 0.9, 3, "cost", True, TZ)
+
+
 def test_calibrate_measures_on_months_the_model_did_not_see(too_narrow):
     y, _, _, cost = too_narrow
     seen = []

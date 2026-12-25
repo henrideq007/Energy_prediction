@@ -149,6 +149,10 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
         out[f"{target}_pred"] = pd.Series(b["model"].predict(Xt), index=rows.index).clip(lower=lo)
         for q, p in _range(b, Xt).items():
             out[f"{target}_p{int(q * 100)}"] = p.clip(lower=lo)
+        if "quantiles" in b:
+            out.attrs["range_calibrated"] = bool(b.get("range"))
+            if not b.get("range"):
+                log.warning("%s: the P10-P90 range is not calibrated and holds fewer than 80%% of hours. Run `energy-forecast train`.", target)
         if target in clean:
             out[f"{target}_actual"] = clean.loc[rows.index, target]  # filled if already published
     out.index = out.index.tz_convert(tz)
@@ -203,6 +207,7 @@ def save_forecast(cfg: Config, out: pd.DataFrame, day: date, suffix: str = "") -
     out.round(2).to_csv(d / f"forecast_{day}{suffix}.csv")
     payload = {"delivery_day": str(day), "generated_utc": pd.Timestamp.now(tz="UTC").isoformat(),
                "fallback": out.attrs.get("fallback"),   # null = the normal models
+               "range_calibrated": out.attrs.get("range_calibrated"),   # false = P10-P90 is too narrow (D-36)
                "hours": json.loads(out.round(2).reset_index().to_json(orient="records", date_format="iso"))}
     (d / f"forecast_{day}{suffix}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     log.info("Saved forecast for %s to %s", day, d)

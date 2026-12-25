@@ -53,9 +53,10 @@ def _fit(cfg: Config, target: str, X: pd.DataFrame, y: pd.Series, name: str) -> 
         qs = [q for q in cfg["models"]["quantiles"] if q != 0.5]
         bundle["quantiles"] = {q: quantile_model(q).fit(X, y) for q in qs}
         cal = cfg["models"]["range_calibration"]
-        known = (X[COST] > 0) if "_gas_" in name else pd.Series(True, index=X.index)   # no forecast without a cost
-        bundle["range"] = calibrate(quantile_model, X[known], y[known], min(qs), max(qs), cal["months"], cal["scale"],
-                                    cal["joint"], cfg.tz)
+        needs_cost = "_gas_" in name or (cal["scale"] == "cost" and COST in X)
+        known = (X[COST] > 0) if needs_cost else pd.Series(True, index=X.index)
+        bundle["range"] = None if len(qs) < 2 else calibrate(quantile_model, X[known], y[known], min(qs), max(qs), cal["months"], cal["scale"],
+                                                                cal["joint"], cfg.tz)
     return bundle
 
 
