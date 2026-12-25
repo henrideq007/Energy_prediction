@@ -28,14 +28,17 @@ without October 2026.
 Everything is known at the 11:00 issue time: the signals use the load forecast, the Elia 11AM wind and solar runs, and `ttf_gas`, which is
 already stored with its 2-day publication lag.
 
+In the CSV files, the `base-res_share_fc` rows show the MAE of the model without the column, while `dMAE` is still the effect of having it.
+
 ## Reading
-- **Residual load × gas** moves single months a lot in both directions (from -1.6 to +1.0 €/MWh). March and October 2026 improve, January,
-  July, August and September get worse for both models. Without October 2026 the mean gain is gone.
+- **Residual load × gas** moves single months a lot in both directions (from -1.6 to +1.0 €/MWh). February, March, June and October
+  2026 improve for both models; January, July, August and September get worse. Without October 2026 the mean gain is gone.
 - **Gas regime** passes the rule alone, so `summary.csv`, which applies it mechanically, says KEEP. It is not proposed, a judgement made
   after seeing the results, as for `nb_actual`:
-  - both intervals include zero, and LightGBM improves with only one seed of three;
+  - both intervals include zero, and LightGBM improves with only one seed of three (XGBoost with all three);
   - on top of the proposed pair `nb_fc + elia_live` it changes MAE by -0.04 (XGBoost, 6/12 folds) and -0.08 (LightGBM, 7/12), so it
-    fails the majority condition. On top of `nb_fc + elia_other`, LightGBM gets worse (+0.04, 4/12).
+    fails the majority condition. On top of `nb_fc + elia_other`, XGBoost gains
+    (-0.08, 7/12) but LightGBM gets worse (+0.04, 4/12).
 - **Renewable share** was already in the default features, so adding it would test nothing. It is a ratio of columns the model already has.
   Removing it would simplify the model at no measurable cost, but would change the default features, so it is left as is.
 
@@ -44,5 +47,6 @@ already stored with its 2-day publication lag.
 - Only these definitions were tested. Another gas signal could behave differently, for example a model of price relative to gas
   (suggested in [`reports/market_periods.md`](../market_periods.md)).
 - The `nb_fc + elia_live` reference comes from `reports/ablation/fold_metrics.csv`, not from this folder.
-- Gas is a monthly proxy before October 2021, so both gas signals are coarse in the first part of the training data.
+- Gas prices are daily throughout this dataset. The EDA set the bins on an earlier version, with a monthly proxy before October 2021.
 - Only the price target was tested.
+- The runs used XGBoost 3.5.0, as the data-family runs did; the project now pins 3.2.0. Not repeated there, because the effects are within the noise.

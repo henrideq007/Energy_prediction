@@ -15,8 +15,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
   ENTSO-E `fc_*` (6PM run) are **baseline-only** (`tso_forecast`); `features.leakage_check()` rejects them.
-- Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo/THE daily (Oct 2021 →) + IMF monthly proxy
-  2019 → Sep 2021 (35% of hours, flagged — do not call it "TTF" in analyses); `eua_carbon` = EEX + ETC ratio.
+- Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo TTF daily from 2019 in the 2026-12-20
+  data, THE as filler (the IMF monthly proxy before Oct 2021 only affects older versions, incl. the EDA); `eua_carbon` = EEX + ETC ratio.
 - Backtest after D-29 (Henri, run `20261122-1954-8772`, Nov 2025 → Oct 2026): price XGBoost MAE 17.99 €/MWh,
   rMAE 0.49 (naive_day 28.87); wind LightGBM 207 MW beats `tso_forecast` 244; solar/total `tso_forecast` still best
   (but 18:00 run = upper bound, T50).

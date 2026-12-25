@@ -41,7 +41,7 @@ def summarise(preds: pd.DataFrame, tz: str) -> pd.DataFrame:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--families", nargs="+", help="default: every family of config candidate_features; a+b = together; "
-                   "base-<column> = default matrix without that column")
+                   "base-<column> = default matrix without that column, not combinable with +")
     p.add_argument("--models", nargs="+", default=list(ab.ABLATION_MODELS))
     p.add_argument("--seeds", nargs="+", type=int, default=[42])
     p.add_argument("--folds", type=int)
