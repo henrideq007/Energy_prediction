@@ -24,10 +24,10 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   `CANDIDATE_MIN_LAG_H`, config `candidate_features` (10 families), opt-in only (`backtest --candidates FAMILY ...`).
   Lags: xch / nb actuals 48+168 h; nb forecasts, fb_BE, Elia week-ahead & latest day-ahead 24+168 h (until T53);
   Elia measured 48+168 h; hydro_res 336 h; unav 0 h (BE NaN before 2022 + proxy `nuc_BE_gap_proxy_lag48`);
-  cap_BE, wfr, coal 0 h; AGSI 48 h; DST mask on 25-h autumn day. Default matrix still without them; all families 77 candidate
+  cap_BE, wfr, coal 0 h; AGSI 48 h; DST mask on 25-h autumn day. Since D-33 the price models use `nb_fc` + `elia_live` (`features.price_families`); all families 77 candidate
   cols, `leakage_check` empty.
 - **Ablation (T56, 2026-12-24, `reports/ablation/README.md`, `scripts/run_ablation.py`):** 12 folds, 3 seeds, XGBoost +
-  LightGBM. Proposal D-33: `nb_fc` + `elia_live` (−0.45 / −0.34 €/MWh). `elia_live` = `elia_other` without the solar
+  LightGBM. D-33 (accepted, confirmed on XGBoost 3.2.0: 18.36 → 17.93, 3 seeds): `nb_fc` + `elia_live` (−0.45 / −0.34 €/MWh). `elia_live` = `elia_other` without the solar
   week-ahead run Elia stopped on 2026-10-25. `nb_actual` passes the rule only through Oct 2026 → not proposed. Drop the rest.
   Baseline on the 2026-12-20 data: 18.34 (XGBoost 3.5.0, seed 42), not 17.99; causes under study in another thread.
 - **EDA (T11, on main)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
@@ -57,7 +57,6 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - `daily-forecast.yml` (changed with Henri's approval, 2026-12-24): hourly request, waits for 11:11, retries at 11:26 and
   11:41. Still off: set `DAILY_FORECAST_ENABLED` after the retrain?
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
-- D-33: add `nb_fc` + `elia_live` to the default price features (and re-run the full leaderboard)?
 - D-30 / T45: (1) ID clash: Notion already has a "D-30" (physical post-processing, 2026-11-03) not in
   `docs/DECISIONS.md`; renumber one; (2) BE unav `valid_from` later than 2022-01-01 (H1 2022 looks under-recorded)?;
   (3) OK for `price_da_lag24` DST fix (changes results)?
@@ -70,16 +69,16 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   carries its journals) → old branch can be deleted.
 
 ## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
-1. [agent] If D-33 is accepted: confirm on the pinned library versions, make `predict` build the two
-   families, enable them by default, re-run the full backtest, retrain.
+1. [agent] After D-33 is merged: commit the full ranking with the new price features (price XGBoost 17.94, seed 42), then
+   retrain `models-latest`. No live run has been tested with the new inputs (ENTSO-E is unreachable from the cloud).
 2. [agent] Ablate the EDA candidates (residual load × lagged gas, RES share, gas regime) with `run_ablation.py`.
 3. T55 done, merged (PR #14): `reports/market_periods.md`. Price MAE ~10 in calm winter, ~20-23 since March; trees ~20 €/MWh
    too low in Oct 2026 and level with ridge in H2; follow-up idea there. Predictions of the leaderboard run exist only on Henri's laptop.
 4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, ≥ 10 days after the
    repaired check is merged.
 5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
-6. Henri: promote one task to To do; T11/T45/T52 → Done; decide D-33 (+ D-30 ID clash); AGSI+ key;
+6. Henri: promote one task to To do; T11/T45/T52 → Done; decide the D-30 ID clash; AGSI+ key;
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-24 (interactive, started by Henri): T54 (merged, PR #10) and T56, journal `2026-12-24-ablation.md`.
+2026-12-25 (interactive, started by Henri): D-33 adopted for the price models, journal `2026-12-25-d33.md`.

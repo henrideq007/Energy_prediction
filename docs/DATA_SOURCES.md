@@ -17,7 +17,9 @@ All sources are free. Everything is downloaded by `python -m energy_forecast -v 
 | 6 | Yahoo Finance `CO2.L` | SparkChange EUA ETC (EUR) × rolling auction/ETC ratio — fills auction-free days and 2026 (D-26) | `yfinance` | `eua_carbon`, `flag_eua_etc_proxy` |
 | 7 | Python `holidays` | Belgian public holidays | package | features only |
 
-## Candidate sources (collected, NOT used by `features.py` until an ablation test — D-15, D-24)
+## Candidate sources (used only once adopted after an ablation test — D-15, D-24)
+
+Adopted for the price models (D-33): neighbour forecasts (`nb_fc`) and Elia runs (`elia_live`).
 
 Opt-in only: `features.candidate_features` (T45) adds them, per family, with the publication lags of
 `config.yaml > candidate_features` (e.g. `xch_*` and `nb_*_load_actual` lag ≥ 48 h, `nb_*` forecasts and `fb_*`
