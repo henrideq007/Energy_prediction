@@ -141,6 +141,12 @@ candidate_features:
     rules:
       - {pattern: '^cmd_coal', lags_h: [0]}
       - {pattern: '^cmd_gas_storage', lags_h: [48]}
+  gas_load:     # EDA signal: residual load forecast x gas price (the merit order is steeper when gas is expensive)
+    rules: []
+    proxies: [sig_resload_x_gas]
+  gas_regime:   # EDA signal: gas price level bin + gas price against its trailing 90-day mean (rising market)
+    rules: []
+    proxies: [sig_gas_level, sig_gas_vs_90d]
   # flag_* columns: never a feature (leakage_check)
 
 targets:

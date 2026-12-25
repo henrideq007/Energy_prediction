@@ -3,7 +3,9 @@
     python scripts/run_ablation.py                              # every family, seed 42
     python scripts/run_ablation.py --seeds 42 43 44 --combine   # + the kept families together
 
-Writes reports/ablation/{summary.csv, fold_metrics.csv} and never touches reports/leaderboard.csv,
+    python scripts/run_ablation.py --families base-res_share_fc   # is a default column worth having?
+
+Writes {summary.csv, fold_metrics.csv} in reports/ablation (or reports/<--out>) and never touches reports/leaderboard.csv,
 which `train` reads to pick the best model. Fits are cached in reports/cache/ (git-ignored) per dataset
 file; delete that folder after changing features, models or configuration.
 """
@@ -28,8 +30,9 @@ def summarise(preds: pd.DataFrame, tz: str) -> pd.DataFrame:
     rows = []
     for (features, model), g in d.groupby(["features", "model"], sort=False):
         lo, hi = ab.bootstrap_ci(preds, features, model, tz) if features != ab.BASE else (0.0, 0.0)
+        sign = -1 if features.startswith(ab.WITHOUT) else 1   # dMAE = effect of having the signal
         rows.append({"features": features, "model": model, "MAE": pooled[features, model],
-                     "dMAE_pooled": pooled[features, model] - pooled[ab.BASE, model], "dMAE_fold_mean": g["dMAE"].mean(),
+                     "dMAE_pooled": sign * (pooled[features, model] - pooled[ab.BASE, model]), "dMAE_fold_mean": g["dMAE"].mean(),
                      "ci95_low": lo, "ci95_high": hi, "folds_better": int((g["dMAE"] < 0).sum()), "folds": len(g),
                      "seeds": preds["seed"].nunique(), "verdict": verdict.get(features, "")})
     return pd.DataFrame(rows).sort_values(["dMAE_fold_mean", "features"])
@@ -37,10 +40,12 @@ def summarise(preds: pd.DataFrame, tz: str) -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--families", nargs="+", help="default: every family of config candidate_features; a+b = together")
+    p.add_argument("--families", nargs="+", help="default: every family of config candidate_features; a+b = together; "
+                   "base-<column> = default matrix without that column, not combinable with +")
     p.add_argument("--models", nargs="+", default=list(ab.ABLATION_MODELS))
     p.add_argument("--seeds", nargs="+", type=int, default=[42])
     p.add_argument("--folds", type=int)
+    p.add_argument("--out", default="ablation", help="sub-folder of reports/ for the result tables")
     p.add_argument("--combine", action="store_true", help="also test all kept families together")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -55,10 +60,10 @@ def main() -> None:
     preds = ab.run_ablation(cfg, df, sets, cache, **kw)
     if a.combine:
         v = ab.verdicts(ab.fold_deltas(preds))
-        kept = [s for s in sets if v[s] == "KEEP"]
+        kept = [s for s in sets if v[s] == "KEEP" and not s.startswith(ab.WITHOUT)]
         if len(kept) > 1:
             preds = ab.run_ablation(cfg, df, [*sets, "+".join(kept)], cache, **kw)
-    out = reports / "ablation"
+    out = reports / a.out
     out.mkdir(exist_ok=True)
     summary = summarise(preds, cfg.tz)
     summary.round(4).to_csv(out / "summary.csv", index=False)
