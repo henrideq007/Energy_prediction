@@ -10,12 +10,12 @@ that run. The rest of this page describes the November run, kept as written. Pri
 | `spring_negative` | 19.98 (19.88) | 19.64 (19.85) | 21.94 (22.45) |
 | `rising_gas` | 24.47 (23.43) | 25.10 (23.79) | 24.28 (24.05) |
 
-- **The lead of the trees over ridge is gone in July-October**: XGBoost minus ridge is +0.2 €/MWh (95% interval −1.3 to
-  +2.4, blocks of 7 days). It was −0.6 in the November run.
+- **XGBoost no longer leads ridge in July-October**: the difference is +0.2 €/MWh (95% interval −1.9 to +2.4, blocks of
+  7 days). It was −0.6 in the November run, already within noise.
 - **The low bias in October is a little larger**: −23.8 for XGBoost (−20.4 before). November's data had a solar forecast
   of 0 MW on 28-31 Oct, which hid part of it (`docs/METHODOLOGY.md` section 6).
-- **Solar improves in the same period** with the corrected forecast: LightGBM 180 MW (198 before), now ahead of
-  `tso_forecast` (187). The other readings below still hold.
+- **Solar improves in the same period** with the corrected forecast: LightGBM 180 MW (198 before), level with
+  `tso_forecast` (187) within noise. The other readings below still hold.
 
 # November run
 
