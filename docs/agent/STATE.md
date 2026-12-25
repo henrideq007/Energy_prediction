@@ -36,7 +36,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (already a default feature) has no measurable benefit but stays. `run_ablation.py` can now remove a default column (`base-<col>`).
 - **Baseline drift explained (2026-12-25, `docs/METHODOLOGY.md` 6):** price XGBoost 17.99 → 18.34 = data +0.17 (Nov file had
   0 MW solar forecast on 28-31 Oct), XGBoost 3.5.0 +0.06 (within noise), luck of the draw +0.12. Reference on the 20 Dec data, 3.2.0: 18.27
-  (6 seeds). D-34 Proposed: pinned versions. Leaderboard re-run on 2026-12-25.
+  (6 seeds). D-34 Accepted (Henri, 2026-12-25): pinned versions. Leaderboard re-run on 2026-12-25.
 - **EDA (T11, on main)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
