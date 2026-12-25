@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # The last two start auto-merge.yml, which runs after CI, when a draft becomes ready or "hold" is removed.
+    types: [opened, synchronize, reopened, ready_for_review, unlabeled]
 
 jobs:
   test:

@@ -202,3 +202,13 @@ def test_no_auto_merge_job_is_named_like_the_ci_check():
     workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
     assert am.CI_CHECK in yaml.safe_load((workflows / "ci.yml").read_text())["jobs"]
     assert am.CI_CHECK not in yaml.safe_load((workflows / "auto-merge.yml").read_text())["jobs"]
+
+
+def test_marking_ready_or_removing_hold_starts_auto_merge_through_ci():
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    ci = yaml.safe_load((workflows / "ci.yml").read_text())
+    auto = yaml.safe_load((workflows / "auto-merge.yml").read_text())
+    # YAML 1.1 reads the key `on` as True
+    assert {"opened", "synchronize", "reopened", "ready_for_review", "unlabeled"} <= set(ci[True]["pull_request"]["types"])
+    assert auto[True]["workflow_run"]["workflows"] == [ci["name"]]
+    assert "pull_request_target" not in auto[True]  # GitHub refuses to start it
