@@ -40,6 +40,8 @@ see below). Neighbour, Elia week-ahead, AGSI and JAO
 publication times are not verified yet (T53), hence the conservative choices (D-30, accepted 2026-12-24).
 Status: **tested one by one on the price model (T56), none in the default matrix yet** — results and verdicts in
 [`reports/ablation/README.md`](../reports/ablation/README.md); adoption of `nb_fc` + `elia_live` = D-33 (Proposed).
+The signals suggested by the EDA (`gas_load`, `gas_regime`, and the existing `res_share_fc`) are tested in
+[`reports/ablation_signals/README.md`](../reports/ablation_signals/README.md): none is adopted.
 
 | Family | Columns | Lags (h) | Rationale |
 |---|---|---|---|
@@ -54,6 +56,8 @@ Status: **tested one by one on the price model (T56), none in the default matrix
 | `elia_other` | `elia_*_weekaheadforecast` / `elia_*_dayaheadforecast` / `elia_*_measured` | 24 / 24 / 48, 168 | week-ahead: publication time unverified (D-16) → same-time pending T53/verification; latest DA run published after 11:00; measured = actuals |
 | `elia_live` | `elia_other` without `elia_solar_weekaheadforecast` | as `elia_other` | that run stopped on 2026-10-25 (ods032 closed), so a live model cannot use it (T56) |
 | `cmd` | `cmd_coal_api2` / `cmd_gas_storage_eu_pct` (AGSI, only with `AGSI_API_KEY`) | 0 / 48 | coal: closes already shifted by `commodities.publication_lag_days` (D-2 close), history ends Jan 2026. AGSI: gas day X is published ~18:00 CET on X+1 and revised later, but stamped X+2 00:00 UTC → lag 0 would use D-2 (published after the issue time) → lag 48 (floor 48) |
+| `gas_load` | `sig_resload_x_gas` = residual load forecast (GW) × `ttf_gas` | 0 | EDA signal, built from default inputs only (`ttf_gas` is already stored with its 2-day lag); NaN before Oct 2020 (no Elia solar run) |
+| `gas_regime` | `sig_gas_level` (bins at 25 / 50 / 100 €/MWh), `sig_gas_vs_90d` (gas ÷ its trailing 90-day mean) | 0 | EDA signal, `ttf_gas` only |
 | — | `flag_*` | never | data-quality flags, never a feature |
 
 **Hydro reservoirs.** The weekly value of week W is forward-filled from its stamp. Observed stamps

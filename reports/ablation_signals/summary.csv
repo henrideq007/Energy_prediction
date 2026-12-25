@@ -1,0 +1,15 @@
+features,model,MAE,dMAE_pooled,dMAE_fold_mean,ci95_low,ci95_high,folds_better,folds,seeds,verdict
+nb_fc+elia_live+gas_regime,xgboost,17.8849,-0.4939,-0.4893,-0.708,-0.2781,9,12,3,KEEP
+nb_fc+elia_other+gas_regime,xgboost,17.921,-0.4578,-0.4526,-0.6968,-0.2411,9,12,3,KEEP
+nb_fc+elia_other,lightgbm,18.0388,-0.4516,-0.4462,-0.6714,-0.2269,7,12,3,KEEP
+nb_fc+elia_live+gas_regime,lightgbm,18.0702,-0.4202,-0.4138,-0.6553,-0.1895,8,12,3,KEEP
+nb_fc+elia_other+gas_regime,lightgbm,18.0738,-0.4166,-0.4112,-0.6367,-0.2006,8,12,3,KEEP
+nb_fc+elia_other,xgboost,17.995,-0.3838,-0.3762,-0.6138,-0.176,9,12,3,KEEP
+gas_load,xgboost,18.2628,-0.1159,-0.1172,-0.3861,0.1465,6,12,3,DROP
+gas_load,lightgbm,18.3919,-0.0985,-0.1026,-0.3921,0.1758,7,12,3,DROP
+gas_regime,lightgbm,18.4105,-0.0799,-0.081,-0.1925,0.0359,8,12,3,KEEP
+gas_regime,xgboost,18.3136,-0.0652,-0.0655,-0.1833,0.0473,8,12,3,KEEP
+base-res_share_fc,xgboost,18.4054,-0.0266,-0.0275,-0.1492,0.105,8,12,3,DROP
+base-res_share_fc,lightgbm,18.4979,-0.0075,-0.0084,-0.1287,0.1099,6,12,3,DROP
+base,lightgbm,18.4904,0.0,0.0,0.0,0.0,0,12,3,
+base,xgboost,18.3788,0.0,0.0,0.0,0.0,0,12,3,
