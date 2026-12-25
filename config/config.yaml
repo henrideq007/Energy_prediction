@@ -85,9 +85,13 @@ forecast:
   min_lag_actuals_h: 48            # actual load/generation for D-1 afternoon is NOT known at issue time
   min_lag_prices_h: 24             # D-1 day-ahead prices are known (auction on D-2)
 
-# T45 — candidate feature families (D-24) with leakage-safe publication lags. OFF by default: used only
+features:
+  price_families: [nb_fc, elia_live]   # D-33: candidate families adopted for the PRICE models (ablation T56);
+                                       # their lags and columns are defined in candidate_features below
+
+# T45 — candidate feature families (D-24) with leakage-safe publication lags. OFF unless adopted (features.price_families, D-33): used
 # when requested (build_features(candidate_families=[...]) / `backtest --candidates xch nb_actual ...`)
-# for the per-family ablation (D-15). Status of every family: tested (T56, reports/ablation/README.md), none adopted yet.
+# for the per-family ablation (D-15). Status of every family: tested (T56, reports/ablation/README.md); adopted ones: features.price_families (D-33).
 # Issue time D-1 11:00 Brussels (D-29) = 13..36 h (37 h on a 25-h day) before delivery hour t.
 # lags_h: 0 = same-time value `<col>`, h > 0 = `<col>_lag<h>` (value at t-h; NaN when t-h is not on a local
 # date before the delivery day, i.e. the last hour of the 25-h DST day for 24 h lags). A lag below the hard floor

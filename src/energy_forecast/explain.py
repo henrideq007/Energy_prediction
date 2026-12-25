@@ -7,7 +7,7 @@ import logging
 import pandas as pd
 
 from energy_forecast.config import Config
-from energy_forecast.features import make_xy
+from energy_forecast.features import feature_options, make_xy
 from energy_forecast.models import get_model
 
 log = logging.getLogger(__name__)
@@ -15,8 +15,7 @@ log = logging.getLogger(__name__)
 
 def explain(cfg: Config, df: pd.DataFrame, target: str | None = None, sample: int = 3000) -> pd.DataFrame:
     target = target or cfg["targets"]["price"]
-    fc = cfg["forecast"]
-    X, y = make_xy(df, target, tz=cfg.tz, min_lag_actuals=fc["min_lag_actuals_h"], min_lag_prices=fc["min_lag_prices_h"])
+    X, y = make_xy(df, target, **feature_options(cfg, target))
     test_start = pd.Timestamp(cfg["split"]["test_start"], tz="UTC")
     tr, te = X.index < test_start, X.index >= test_start
     model = get_model("lightgbm", target, X.columns, random_state=cfg["random_state"])

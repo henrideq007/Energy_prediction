@@ -28,8 +28,8 @@ Why this setup: it is the decision a real market participant faces — "what bid
 
 ### Candidate features & publication lags (T45)
 
-The Phase 1 candidate columns (D-24) are **not** in the default feature matrix. `features.candidate_features()`
-builds them on request — `build_features(..., candidate_families=[...])` or
+Two families, `nb_fc` and `elia_live`, are in the **price** models since D-33 (`config.yaml > features.price_families`).
+The other Phase 1 candidate columns (D-24) are not in the feature matrix. `features.candidate_features()` builds them on request — `build_features(..., candidate_families=[...])` or
 `energy-forecast backtest --candidates xch nb_actual ...` — with the lags of `config.yaml > candidate_features`.
 For delivery hour t on day D the issue time D-1 11:00 lies 13 h (t = D 00:00) to 36 h (t = D 23:00; 37 h on
 a 25-h day) before t. A lag h means the feature at t is the source value at t−h (column `<col>_lag<h>`);
@@ -38,8 +38,8 @@ lag raises an error and `leakage_check()` flags any candidate column without its
 values whose source hour t−h is not on a local date strictly before the delivery day are set to NaN (DST,
 see below). Neighbour, Elia week-ahead, AGSI and JAO
 publication times are not verified yet (T53), hence the conservative choices (D-30, accepted 2026-12-24).
-Status: **tested one by one on the price model (T56), none in the default matrix yet** — results and verdicts in
-[`reports/ablation/README.md`](../reports/ablation/README.md); adoption of `nb_fc` + `elia_live` = D-33 (Proposed).
+Status: **tested one by one on the price model (T56)** — results and verdicts in
+[`reports/ablation/README.md`](../reports/ablation/README.md); `nb_fc` + `elia_live` adopted (D-33).
 The signals suggested by the EDA (`gas_load`, `gas_regime`, and the existing `res_share_fc`) are tested in
 [`reports/ablation_signals/README.md`](../reports/ablation_signals/README.md): none is adopted.
 
@@ -108,10 +108,14 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 - a data source fails;
 - a target has no model, or its model reads `fc_*` (published ~18:00 on D-1);
 - any model input has no value for any hour of D. Tomorrow's forecasts are checked before cleaning, so a
-  hole is not interpolated. One exception: `price_da_lag24` at the last hour of the 25-h autumn day.
+  hole is not interpolated. One exception: 24 h lags at the last hour of the 25-h autumn day.
 
 `--off-schedule` skips only the time check, for tests, and saves under `forecast_<D>_off_schedule.*`.
-The live run downloads no candidate source (D-24). Wind and solar for D come from Elia's near-real-time
+The live run downloads the neighbour forecasts (D-33) and no other candidate source (D-24). Because of the rule above, a
+missing neighbour or Elia value also stops the price forecast: in 2026 to 20 December, 4 days had such a gap after cleaning, which
+would have stopped 7 of 354 forecasts through the 24, 48 and 168 h lags. Measured wind for D-2 has a single source, `ods031`, refreshed
+in the morning: a late refresh also stops the forecast. The week-ahead and latest day-ahead wind of D-1 come from `ods086` live but
+from `ods031` in training; whether the two agree has not been checked. Wind and solar for D come from Elia's near-real-time
 datasets (`docs/DATA_SOURCES.md`).
 
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`

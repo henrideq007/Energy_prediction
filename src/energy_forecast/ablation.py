@@ -4,7 +4,10 @@ Every run uses the walk-forward folds, models and hyper-parameters of `backtest.
 set changes (default matrix vs default + one family). Predictions are cached per (feature set, model,
 seed, fold), so an interrupted run resumes and extra seeds only cost their own fits.
 
-A default column can be tested too: the feature set "base-<column>" is the default matrix without it. Its dMAE
+The reference `base` holds no candidate family at all, not even the adopted ones (D-33): to test a new family on
+top of them, compare `nb_fc+elia_live+<new>` with `nb_fc+elia_live`.
+
+A default column can be tested too: the feature set "base-<column>" is `base` without it. Its dMAE
 is still the effect of HAVING the column (default minus reduced matrix), so the same rule applies.
 
 Verdict rule, fixed before the first run (D-15): KEEP a family only if, for BOTH gradient-boosting

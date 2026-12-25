@@ -1,0 +1,3 @@
+features,model,MAE,dMAE_pooled,dMAE_fold_mean,ci95_low,ci95_high,folds_better,folds,seeds,verdict
+nb_fc+elia_live,xgboost,17.9327,-0.4304,-0.4246,-0.6364,-0.2223,10,12,3,KEEP
+base,xgboost,18.3631,0.0,0.0,0.0,0.0,0,12,3,

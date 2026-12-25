@@ -13,7 +13,8 @@ NOT known: ENTSO-E A69/A71 day-ahead forecasts (`fc_*`) = Elia's 6PM run, publis
 (D-29). They are kept out of the feature matrix and only feed the `tso_forecast` baseline.
 Each row t of the output describes delivery hour t; the target is y(t).
 
-Candidate families (`nb_`, `unav_`, `xch_`, `fb_`, `cap_BE_`, `hydro_res_`, other `elia_` runs, `wfr_`,
+Adopted candidate families (D-33, config `features.price_families`) enter the price models through `feature_options()`.
+The other candidate families (`nb_`, `unav_`, `xch_`, `fb_`, `cap_BE_`, `hydro_res_`, other `elia_` runs, `wfr_`,
 `cmd_`, `sig_`) stay OUT of the default matrix (D-24). `candidate_features()` (T45) builds them on request,
 with the publication lags of `config.yaml > candidate_features`, for the D-15 ablation.
 `CANDIDATE_MIN_LAG_H` is the hard safety floor that `leakage_check()` enforces whatever the config says.
@@ -301,6 +302,19 @@ def build_features(df: pd.DataFrame, tz: str = "Europe/Brussels", min_lag_actual
             log.warning("Candidate columns already in X, candidate version dropped: %s", clash)
         X = X.join(cand[[c for c in cand.columns if c not in clash]])
     return X
+
+
+def feature_options(cfg, target: str | None = None, extra_families: Sequence[str] | None = None) -> dict:
+    """Keyword arguments of `build_features` / `make_xy` for `target`, so that backtest, training and live use one matrix.
+
+    The families of `features.price_families` (D-33) go to the price target only; `target=None` = every column
+    any target needs (live). `extra_families`: more candidates on top, for an ablation.
+    """
+    fc = cfg["forecast"]
+    adopted = (cfg.get("features") or {}).get("price_families") or []
+    families = [*(adopted if target in (None, cfg["targets"]["price"]) else []), *(extra_families or [])]
+    return {"tz": cfg.tz, "min_lag_actuals": fc["min_lag_actuals_h"], "min_lag_prices": fc["min_lag_prices_h"],
+            "candidate_families": list(dict.fromkeys(families)), "candidate_policy": cfg.get("candidate_features")}
 
 
 def make_xy(df: pd.DataFrame, target: str, tz: str = "Europe/Brussels", **kw) -> tuple[pd.DataFrame, pd.Series]:

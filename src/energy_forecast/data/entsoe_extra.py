@@ -1,7 +1,7 @@
 """ENTSO-E — extra series collected in Phase 1 (candidate data points DP-025..DP-044).
 
-None of these columns enter the model automatically: `features.py` only picks up the core
-prefixes; `features.candidate_features` (T45) adds them on request with their publication lags. Prefixes used here (decision D-24):
+Only the neighbour forecasts enter a model, the price (D-33): `features.py` otherwise picks up the core
+prefixes only; `features.candidate_features` (T45) adds them on request with their publication lags. Prefixes used here (decision D-24):
 
     nb_<ZONE>_*      neighbour fundamentals (FR, NL, DE_LU): load forecast, wind/solar forecast,
                      generation forecast, actual load, FR actual nuclear generation
@@ -31,17 +31,18 @@ TZ = "Europe/Brussels"
 
 
 # --------------------------------------------------------------------------- neighbours
-def _neighbour_fundamentals(cfg: Config, client, start, end) -> pd.DataFrame:
-    """DP-029, DP-030, DP-032..DP-036 (+ actual load and FR nuclear generation for lags)."""
+def _neighbour_fundamentals(cfg: Config, client, start, end, forecasts_only: bool = False) -> pd.DataFrame:
+    """DP-029, DP-030, DP-032..DP-036 (+ actual load and FR nuclear generation for lags, unless `forecasts_only`)."""
     frames = []
     for nb in cfg["entsoe_extra"]["neighbour_zones"]:
         p = f"nb_{nb}_"
         lf = _cached_fetch(cfg, f"loadfc_{nb}", lambda s, e, nb=nb: client.query_load_forecast(nb, start=s, end=e), start, end)
         if not lf.empty:
             frames.append(lf.iloc[:, [0]].set_axis([p + "load_fc"], axis=1))
-        la = _cached_fetch(cfg, f"load_{nb}", lambda s, e, nb=nb: client.query_load(nb, start=s, end=e), start, end)
-        if not la.empty:
-            frames.append(la.iloc[:, [0]].set_axis([p + "load_actual"], axis=1))
+        if not forecasts_only:
+            la = _cached_fetch(cfg, f"load_{nb}", lambda s, e, nb=nb: client.query_load(nb, start=s, end=e), start, end)
+            if not la.empty:
+                frames.append(la.iloc[:, [0]].set_axis([p + "load_actual"], axis=1))
         ws = _cached_fetch(cfg, f"wsfc_{nb}", lambda s, e, nb=nb: client.query_wind_and_solar_forecast(nb, start=s, end=e), start, end)
         if not ws.empty:
             out = pd.DataFrame(index=ws.index)
@@ -55,7 +56,7 @@ def _neighbour_fundamentals(cfg: Config, client, start, end) -> pd.DataFrame:
         if not gf.empty:
             frames.append(gf.iloc[:, [0]].set_axis([p + "fc_gen_total"], axis=1))
     # FR actual nuclear generation (proxy for FR nuclear availability, DP-031; lag-only use)
-    if "FR" in cfg["entsoe_extra"]["neighbour_zones"]:
+    if "FR" in cfg["entsoe_extra"]["neighbour_zones"] and not forecasts_only:
         g = _cached_fetch(cfg, "gennuc_FR", lambda s, e: client.query_generation("FR", start=s, end=e, psr_type="B14"), start, end)
         if not g.empty:
             frames.append(g.iloc[:, [0]].set_axis(["nb_FR_gen_nuclear"], axis=1))
@@ -322,6 +323,11 @@ def _outages(cfg: Config, client, start, end, index) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- entry point
+def fetch_neighbour_forecasts(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """Live forecast (D-33): only the `nb_*` forecast columns, i.e. the family `nb_fc`."""
+    return _neighbour_fundamentals(cfg, _client(), start, end, forecasts_only=True)
+
+
 def fetch_entsoe_extra(cfg: Config, start: pd.Timestamp, end: pd.Timestamp, index: pd.DatetimeIndex) -> pd.DataFrame:
     xcfg = cfg.get("entsoe_extra") or {}
     if not xcfg.get("enabled", False):

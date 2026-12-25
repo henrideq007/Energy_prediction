@@ -1,8 +1,23 @@
 # Do the models hold up when the market changes? (T55)
 
-## Update, 25 Dec 2026: run `20261225-0023-aec6`
-The ranking was re-run on the data of 20 Dec 2026 with the pinned libraries, and `backtest_period_metrics.csv` now holds
-that run. The rest of this page describes the November run, kept as written. Price, MAE in €/MWh (November run in brackets):
+## Update, 25 Dec 2026: run `20261225-0019-7069`, with the price inputs of D-33
+The price models now also use the neighbour forecasts and other Elia runs (D-33). Data of 20 Dec 2026, pinned libraries;
+`backtest_period_metrics.csv` holds this run. Production is unchanged. Price, MAE in €/MWh (previous run
+`20261225-0023-aec6`, without D-33, in brackets):
+
+| Period | XGBoost | LightGBM | Ridge |
+|---|---|---|---|
+| `calm_winter` | 10.30 (10.55) | 10.36 (10.54) | 14.72 (15.44) |
+| `spring_negative` | 19.72 (19.98) | 19.58 (19.64) | 21.26 (21.94) |
+| `rising_gas` | 23.61 (24.47) | 24.25 (25.10) | 23.16 (24.28) |
+
+- **The new inputs help in every period**, for the three models, and most in July-October. Random forest does not gain.
+- **Ridge is level with XGBoost in July-October**: 0.5 €/MWh better, within noise (95% interval −1.6 to +2.5, blocks of 7 days).
+- **The low bias in October shrinks but stays large**: −20.6 for XGBoost (−23.8 before).
+
+## Earlier update, same day: run `20261225-0023-aec6`, without D-33
+The ranking was re-run on the data of 20 Dec 2026 with the pinned libraries, and `backtest_period_metrics.csv` held
+that run in commit `2833140`. The rest of this page describes the November run, kept as written. Price, MAE in €/MWh (November run in brackets):
 
 | Period | XGBoost | LightGBM | Ridge |
 |---|---|---|---|
