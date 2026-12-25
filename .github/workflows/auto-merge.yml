@@ -15,12 +15,13 @@ name: Auto-merge
 # To hold a pull request back: make it a draft, or add the label "hold".
 # To stop everything: Actions > Auto-merge > ... > Disable workflow.
 
+# CI also runs when a draft becomes ready or a label is removed, so those start this workflow too.
+# Not pull_request_target: GitHub blocks it by default in public repositories since 2026-12-02.
+
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-  pull_request_target:            # main's copy of this file; no job with a write token checks out the PR
-    types: [ready_for_review, unlabeled]
   workflow_dispatch:
 
 permissions: {}
