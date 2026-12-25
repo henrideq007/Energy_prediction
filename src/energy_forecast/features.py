@@ -32,6 +32,7 @@ import pandas as pd
 
 log = logging.getLogger(__name__)
 
+GAS_PREFIXES = ("ttf_gas", "eua_carbon", "ccgt_srmc")   # add any new default feature built from these prices
 KNOWN_AHEAD_PREFIXES = ("load_forecast", "w_", "ttf_gas", "eua_carbon")
 # Elia's wind/solar forecast run published at 11:00 D-1 = known at the 11:00 issue time (D-29)
 KNOWN_AHEAD_COLUMNS = ("elia_wind_dayahead11hforecast", "elia_solar_dayahead11hforecast",
@@ -302,6 +303,11 @@ def build_features(df: pd.DataFrame, tz: str = "Europe/Brussels", min_lag_actual
             log.warning("Candidate columns already in X, candidate version dropped: %s", clash)
         X = X.join(cand[[c for c in cand.columns if c not in clash]])
     return X
+
+
+def without_gas(columns: Sequence[str]) -> list[str]:
+    """Columns that need no gas or carbon price: the inputs of the fallback models (`train`, `predict`)."""
+    return [c for c in columns if not c.startswith(GAS_PREFIXES)]
 
 
 def feature_options(cfg, target: str | None = None, extra_families: Sequence[str] | None = None) -> dict:

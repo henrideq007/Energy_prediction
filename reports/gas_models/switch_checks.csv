@@ -1,0 +1,21 @@
+check,period,target,model,pinball,inside,below,above,width,crossed,point_inside,MAE
+range,year,price_da,lightgbm,4.5805,0.6489,0.1305,0.2207,40.4144,0.0013,0.9279,
+range,year,price_da,lightgbm_gas_ratio,4.1536,0.6553,0.1411,0.2037,37.7103,0.0,0.9734,
+fallback,year,price_da,xgboost_gas_ratio,,,,,,,,16.3923
+fallback,year,gen_solar,lightgbm,,,,,,,,169.1119
+fallback,year,gen_wind,lightgbm,,,,,,,,206.5717
+fallback,year,gen_total,ridge,,,,,,,,711.0015
+fallback,year,price_da,xgboost without gas,,,,,,,,18.0777
+fallback,year,gen_solar,lightgbm without gas,,,,,,,,169.6343
+fallback,year,gen_wind,lightgbm without gas,,,,,,,,208.3567
+fallback,year,gen_total,ridge without gas,,,,,,,,716.3062
+range,rising_gas,price_da,lightgbm,5.5781,0.6417,0.1114,0.2469,54.8886,0.0,0.9106,
+range,rising_gas,price_da,lightgbm_gas_ratio,4.9471,0.6211,0.1473,0.2316,48.07,0.0,0.9709,
+fallback,rising_gas,price_da,xgboost_gas_ratio,,,,,,,,21.4134
+fallback,rising_gas,gen_solar,lightgbm,,,,,,,,179.6781
+fallback,rising_gas,gen_wind,lightgbm,,,,,,,,170.4348
+fallback,rising_gas,gen_total,ridge,,,,,,,,723.4054
+fallback,rising_gas,price_da,xgboost without gas,,,,,,,,23.6522
+fallback,rising_gas,gen_solar,lightgbm without gas,,,,,,,,178.7191
+fallback,rising_gas,gen_wind,lightgbm without gas,,,,,,,,171.3636
+fallback,rising_gas,gen_total,ridge without gas,,,,,,,,726.0204

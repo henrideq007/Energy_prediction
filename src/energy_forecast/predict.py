@@ -19,7 +19,7 @@ import pandas as pd
 
 from energy_forecast.config import Config
 from energy_forecast.features import (BASELINE_ONLY_PREFIXES, baseline_frame, build_features,
-                                      feature_options, source_before_delivery_day)
+                                      feature_options, source_before_delivery_day, without_gas)
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
@@ -110,7 +110,8 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
     """Predict all hours of local `day` from a dataset that covers the history before it.
 
     `strict` (live forecast): stop on an unusable model or on any missing input, instead of letting the
-    models cope with NaN.
+    models cope with NaN. Only a missing gas or carbon price does not stop it: the fallback models, trained without
+    these prices, take over (D-35), and `out.attrs["fallback"]` says so.
     """
     tz = cfg.tz
     bundles = _load_bundles(cfg)
@@ -127,8 +128,14 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
     rows = X.loc[X.index.isin(hours)]
     if rows.empty:
         raise ValueError(f"No feature rows for {day} — is the dataset long enough?")
-    if strict:
+    gaps = missing_inputs(rows.reindex(hours), df, bundles, tz)
+    gas_gaps = sorted(set(gaps) - set(without_gas(gaps)))
+    use_fallback = bool(gas_gaps) and any("fallback" in b for b in bundles.values())
+    if use_fallback:
+        log.warning("%s missing for %s: using the fallback models trained without gas and carbon prices", ", ".join(gas_gaps), day)
+        bundles = {t: b.get("fallback", b) for t, b in bundles.items()}
         gaps = missing_inputs(rows.reindex(hours), df, bundles, tz)
+    if strict:
         if gaps:
             detail = ", ".join(f"{c} ({n}/{len(hours)} h)" for c, n in gaps.items())
             raise LiveForecastError(f"{len(gaps)} input(s) missing for {day}: {detail}.")
@@ -144,6 +151,8 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
             out[f"{target}_actual"] = clean.loc[rows.index, target]  # filled if already published
     out.index = out.index.tz_convert(tz)
     out.index.name = "delivery_hour_local"
+    if use_fallback:
+        out.attrs["fallback"] = f"models without gas and carbon prices ({', '.join(gas_gaps)} missing)"
     return out
 
 
@@ -180,6 +189,7 @@ def save_forecast(cfg: Config, out: pd.DataFrame, day: date, suffix: str = "") -
     d = cfg.path("forecasts_dir")
     out.round(2).to_csv(d / f"forecast_{day}{suffix}.csv")
     payload = {"delivery_day": str(day), "generated_utc": pd.Timestamp.now(tz="UTC").isoformat(),
+               "fallback": out.attrs.get("fallback"),   # null = the normal models
                "hours": json.loads(out.round(2).reset_index().to_json(orient="records", date_format="iso"))}
     (d / f"forecast_{day}{suffix}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     log.info("Saved forecast for %s to %s", day, d)

@@ -1,8 +1,21 @@
 # Do the models hold up when the market changes? (T55)
 
-## Update, 25 Dec 2026: run `20261225-0019-7069`, with the price inputs of D-33
+## Update, 25 Dec 2026: run `20261225-0853-b5c8`, with the gas-relative price model (D-35)
+Same data and inputs as the run below, one more price model. `backtest_period_metrics.csv` holds this run.
+
+| Price, MAE in €/MWh | `calm_winter` | `spring_negative` | `rising_gas` | Bias, October 2026 |
+|---|---|---|---|---|
+| `xgboost_gas_ratio` | 9.79 | 17.82 | 21.41 | −14.2 |
+| XGBoost | 10.30 | 19.72 | 23.61 | −20.6 |
+| Ridge | 14.72 | 21.26 | 23.16 | −5.2 |
+
+- **It is the best model in every period.** Its lead on ridge in July-October (1.7) is within noise (95% interval −0.3 to +3.9,
+  `gas_models.block_ci` on the hourly predictions, blocks of 7 days).
+- **October is still forecast too low**, by less than before.
+
+## Earlier update, same day: run `20261225-0019-7069`, with the price inputs of D-33
 The price models now also use the neighbour forecasts and other Elia runs (D-33). Data of 20 Dec 2026, pinned libraries;
-`backtest_period_metrics.csv` holds this run. Production is unchanged. Price, MAE in €/MWh (previous run
+`backtest_period_metrics.csv` held this run in commit `c489594`. Production is unchanged. Price, MAE in €/MWh (previous run
 `20261225-0023-aec6`, without D-33, in brackets):
 
 | Period | XGBoost | LightGBM | Ridge |

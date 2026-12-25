@@ -12,9 +12,13 @@ The other columns, gas and carbon included, are left as they are.
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, RegressorMixin, clone
+
+log = logging.getLogger(__name__)
 
 COST = "ccgt_srmc"
 FORMS = ("ratio", "spread", "weight")
@@ -23,6 +27,7 @@ FORMS = ("ratio", "spread", "weight")
 class GasRelativeRegressor(RegressorMixin, BaseEstimator):
     """Fits `regressor` on the price relative to the gas-plant cost; predicts in EUR/MWh.
 
+    Training rows without a known cost are left out; a forecast without it is refused (`predict` has fallback models).
     `n_jobs` overrides the one of the inner regressor (None = keep it).
     """
 
@@ -48,6 +53,10 @@ class GasRelativeRegressor(RegressorMixin, BaseEstimator):
     def fit(self, X: pd.DataFrame, y: pd.Series):
         if self.form not in FORMS:
             raise ValueError(f"form must be one of {FORMS}, not {self.form!r}")
+        known = (X[COST] > 0).to_numpy()
+        if not known.all():
+            log.warning("%d of %d training rows left out: no gas or carbon price", int((~known).sum()), len(X))
+            X, y = X[known], y[known]
         cost = self._cost(X)
         self.regressor_ = clone(self.regressor)
         if self.n_jobs is not None:

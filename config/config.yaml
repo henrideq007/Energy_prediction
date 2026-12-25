@@ -170,7 +170,8 @@ split:
       - {name: rising_gas, start: "2026-07-01", end: "2026-11-01"}  # H2 2026: gas 52 -> 84, price 109 -> 174
 
 models:
-  price: [naive_day, seasonal_naive_week, ridge, random_forest, lightgbm, xgboost]
+  # xgboost_gas_ratio (D-35): XGBoost on price / running cost of a gas plant (reports/gas_models/README.md)
+  price: [naive_day, seasonal_naive_week, ridge, random_forest, lightgbm, xgboost, xgboost_gas_ratio]
   production: [naive_day, seasonal_naive_week, tso_forecast, ridge, lightgbm, xgboost]
   quantiles: [0.1, 0.5, 0.9]       # prediction intervals for the final price model
 
