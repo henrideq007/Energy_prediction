@@ -30,8 +30,10 @@ MODEL_DESCRIPTIONS = {
     # Tested in reports/gas_models, not in the config model lists: `backtest` and `train` ignore them unless asked
     "xgboost_gas_ratio": "XGBoost on the price divided by the running cost of a gas plant.",
     "xgboost_gas_spread": "XGBoost on the price minus the running cost of a gas plant.",
+    "xgboost_gas_weight": "Control: XGBoost on the price, rows weighted by 1 / (running cost of a gas plant)^2.",
     "lightgbm_gas_ratio": "LightGBM on the price divided by the running cost of a gas plant.",
     "lightgbm_gas_spread": "LightGBM on the price minus the running cost of a gas plant.",
+    "lightgbm_gas_weight": "Control: LightGBM on the price, rows weighted by 1 / (running cost of a gas plant)^2.",
 }
 
 TSO_COLUMN = {"gen_solar": "fc_solar", "gen_wind": "fc_wind", "gen_total": "fc_gen_total"}

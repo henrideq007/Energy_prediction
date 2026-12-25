@@ -5,6 +5,7 @@ variant of a boosting model, so that `ablation.fold_deltas` and `ablation.verdic
   base          the boosting model as it is today
   gas_ratio     fitted on price / gas-plant cost   (models/gas_relative.py)
   gas_spread    fitted on price - gas-plant cost
+  gas_weight    control added after the first results: price as it is, rows weighted by 1 / cost^2
   mix_ridge     0.5 x base + 0.5 x ridge
   mix_ridge_past  the same with the weight that was best on the EARLIER test months (0.5 for the first)
   mix_gas_ratio_ridge, mix_gas_spread_ridge   0.5 x the gas model + 0.5 x ridge
@@ -22,11 +23,13 @@ import numpy as np
 import pandas as pd
 
 from energy_forecast import ablation as ab
+from energy_forecast.metrics import all_metrics
 from energy_forecast.periods import period_labels
 
 TREES = ("xgboost", "lightgbm")
 GAS_FORMS = ("gas_ratio", "gas_spread")
-MODELS = TREES + tuple(f"{t}_{g}" for t in TREES for g in GAS_FORMS)
+WEIGHT_CONTROL = "gas_weight"
+MODELS = TREES + tuple(f"{t}_{g}" for t in TREES for g in (*GAS_FORMS, WEIGHT_CONTROL))
 CONTROL = "mix_trees"
 WEIGHTS = np.linspace(0, 1, 11)   # weight of ridge
 
@@ -50,7 +53,7 @@ def variants(preds: pd.DataFrame) -> pd.DataFrame:
     for seed in sorted({s for m, s in wide if m in TREES}):
         for tree in TREES:
             ref = wide[tree, seed]
-            p = {ab.BASE: ref["p"], **{g: wide[f"{tree}_{g}", seed]["p"] for g in GAS_FORMS}}
+            p = {ab.BASE: ref["p"], **{g: wide[f"{tree}_{g}", seed]["p"] for g in (*GAS_FORMS, WEIGHT_CONTROL)}}
             p["mix_ridge"] = (p[ab.BASE] + ridge) / 2
             w = ref["fold"].map(past_weights(ref["y"], p[ab.BASE], ridge, ref["fold"]))
             p["mix_ridge_past"] = (1 - w) * p[ab.BASE] + w * ridge
@@ -87,6 +90,13 @@ def period_effects(v: pd.DataFrame, periods: list[dict], tz: str) -> pd.DataFram
             rows.append({"features": features, "model": model, "period": name, "MAE": g.loc[m, "ae"].mean(),
                          "Bias": g.loc[m, "err"].mean(), "dMAE": diff[m].mean(), "ci95_low": lo, "ci95_high": hi})
     return pd.DataFrame(rows)
+
+
+def year_metrics(v: pd.DataFrame, naive: pd.Series, tz: str) -> pd.DataFrame:
+    """The project metrics (D-10) on the whole year, mean over seeds, per variant x model."""
+    rows = [{"features": f, "model": m, **all_metrics(g["y"], g["p"], naive, tz)}
+            for (f, m, _), g in v.groupby(["features", "model", "seed"])]
+    return pd.DataFrame(rows).groupby(["features", "model"]).mean().reset_index()
 
 
 def verdicts(v: pd.DataFrame, effects: pd.DataFrame, rising: str = "rising_gas", hard_month: str = "2026-10") -> pd.Series:

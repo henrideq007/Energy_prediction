@@ -5,6 +5,8 @@ The cost is `ccgt_srmc` of the delivery hour's row: gas and carbon closes alread
 so it is known at the issue time (D-1 11:00). Two forms:
   ratio   target = price / cost, and every price column of X is divided by the same cost
   spread  target = price - cost, and every price level of X is reduced by the same cost
+  weight  control: the price itself, with training rows weighted by 1 / cost^2. `ratio` implies this weighting (a
+          squared error on price / cost), so it shows what the weights alone do, without the relative price
 The other columns, gas and carbon included, are left as they are.
 """
 
@@ -15,7 +17,7 @@ import pandas as pd
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 
 COST = "ccgt_srmc"
-FORMS = ("ratio", "spread")
+FORMS = ("ratio", "spread", "weight")
 
 
 class GasRelativeRegressor(RegressorMixin, BaseEstimator):
@@ -36,6 +38,8 @@ class GasRelativeRegressor(RegressorMixin, BaseEstimator):
         return cost
 
     def _relative_x(self, X: pd.DataFrame, cost: pd.Series) -> pd.DataFrame:
+        if self.form == "weight":
+            return X
         cols = [c for c in X.columns if c.startswith("price_da")]
         if self.form == "ratio":
             return X.assign(**{c: X[c] / cost for c in cols})
@@ -48,10 +52,14 @@ class GasRelativeRegressor(RegressorMixin, BaseEstimator):
         self.regressor_ = clone(self.regressor)
         if self.n_jobs is not None:
             self.regressor_.set_params(n_jobs=self.n_jobs)
-        self.regressor_.fit(self._relative_x(X, cost), y / cost if self.form == "ratio" else y - cost)
+        if self.form == "weight":
+            w = cost ** -2
+            self.regressor_.fit(X, y, sample_weight=w / w.mean())   # mean 1: tree penalties depend on the scale of the weights
+        else:
+            self.regressor_.fit(self._relative_x(X, cost), y / cost if self.form == "ratio" else y - cost)
         return self
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         cost = self._cost(X)
         p = self.regressor_.predict(self._relative_x(X, cost))
-        return p * cost.to_numpy() if self.form == "ratio" else p + cost.to_numpy()
+        return {"ratio": p * cost.to_numpy(), "spread": p + cost.to_numpy(), "weight": p}[self.form]

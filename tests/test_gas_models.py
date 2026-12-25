@@ -46,6 +46,20 @@ def test_prediction_is_back_in_eur(form):
     np.testing.assert_allclose(p, y, atol=1e-6)
 
 
+def test_weight_control_only_changes_the_row_weights():
+    X, y = _xy(np.random.default_rng(1).uniform(50, 80, 400))
+    y = y + np.random.default_rng(2).normal(0, 5, 400)
+    p = GasRelativeRegressor(LinearRegression(), "weight").fit(X, y).predict(X)
+    np.testing.assert_allclose(p, LinearRegression().fit(X, y, sample_weight=X["ccgt_srmc"] ** -2).predict(X))
+    assert not np.allclose(p, LinearRegression().fit(X, y).predict(X))
+
+
+def test_weight_control_is_not_crippled_by_the_scale_of_the_weights():
+    X, y = _xy(np.full(400, 100.0))   # equal costs = equal weights: must be the plain model
+    plain, weighted = (get_model(n, "price_da", X.columns).fit(X, y).predict(X) for n in ("xgboost", "xgboost_gas_weight"))
+    np.testing.assert_allclose(weighted, plain, rtol=1e-4)
+
+
 def test_unknown_gas_price_and_wrong_use_are_refused():
     X, y = _xy(np.full(400, 100.0))
     m = GasRelativeRegressor(LinearRegression()).fit(X, y)
@@ -74,7 +88,7 @@ def _preds(errors: dict[str, list[float]], months=("2026-08", "2026-09", "2026-1
 
 def _all_models(tree, gas, ridge):
     return _preds({"ridge": ridge, **{t: tree for t in gm.TREES},
-                   **{f"{t}_{g}": gas for t in gm.TREES for g in gm.GAS_FORMS}})
+                   **{f"{t}_{g}": gas for t in gm.TREES for g in (*gm.GAS_FORMS, gm.WEIGHT_CONTROL)}})
 
 
 PERIODS = [{"name": "rising_gas", "start": "2026-07-01", "end": "2026-11-01"}]
