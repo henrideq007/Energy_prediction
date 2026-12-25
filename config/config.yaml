@@ -174,5 +174,9 @@ models:
   price: [naive_day, seasonal_naive_week, ridge, random_forest, lightgbm, xgboost, xgboost_gas_ratio]
   production: [naive_day, seasonal_naive_week, tso_forecast, ridge, lightgbm, xgboost]
   quantiles: [0.1, 0.5, 0.9]       # prediction intervals for the final price model
+  range_calibration:               # D-36: widen P10-P90 until it held 80% of the latest months (reports/range_calibration/README.md)
+    months: 6                      # complete months forecast out of sample to measure it, plus the current one
+    scale: width                   # shift counted in: eur | cost (gas-plant running cost) | width (of the raw range)
+    joint: true                    # one shift for both ends; false = one per end
 
 random_state: 42

@@ -92,6 +92,7 @@ Two checks, `python scripts/check_gas_switch.py` (seed 42, D-33 data, `switch_ch
 
 In July-October the loss also falls (5.58 → 4.95), but the narrower range holds slightly fewer hours (64% → 62%).
 Better, but the range holds only two hours in three with either form. It should not be read as an 80% range until it is calibrated.
+Calibration since done: `reports/range_calibration/README.md` (D-36).
 
 **Fallback when the gas or carbon price is missing.** The model divides by that price, so `predict` then uses ordinary models trained without
 gas and carbon, for all targets, and writes it in the forecast file. MAE over the year, normal → fallback: price 16.39 → 18.08 €/MWh, solar

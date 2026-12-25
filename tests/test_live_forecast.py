@@ -126,11 +126,13 @@ def test_missing_gas_or_carbon_price_uses_the_fallback_models(cfg, live, data):
     assert {m.form for m in [b["model"], *b["quantiles"].values()]} == {"ratio"}    # range on the same scale
     assert {q: m.regressor.alpha for q, m in b["quantiles"].items()} == {0.1: 0.1, 0.9: 0.9}
     assert b["fallback"]["model_name"] == "xgboost" and set(b["fallback"]["quantiles"]) == {0.1, 0.9}
+    for cal in (b["range"], b["fallback"]["range"]):                                # both calibrated (D-36)
+        assert cal["scale"] == "width" and cal["hours"] >= 28 * 24
     assert set(b["features"]) - set(b["fallback"]["features"]) == {"ttf_gas", "eua_carbon", "ccgt_srmc"}
 
     path = cfg.path("forecasts_dir") / f"forecast_{DAY}.json"
     normal = live()[0]
-    assert json.loads(path.read_text())["fallback"] is None
+    assert json.loads(path.read_text())["fallback"] is None and json.loads(path.read_text())["range_calibrated"] is True
     for column in ("ttf_gas", "eua_carbon"):
         df = as_known_at_issue(data)
         df[column] = np.nan
@@ -155,6 +157,7 @@ def test_training_survives_a_dead_carbon_source(cfg, data, monkeypatch, hole, ex
     train_final(cfg, df, targets=["price_da"], model_override="xgboost_gas_ratio")
     b = joblib.load(cfg.path("models_dir") / "price_da.joblib")
     assert b["model_name"] == expected and b["fallback"]["model_name"] == "xgboost"
+    assert b["range"] and b["fallback"]["range"]      # months without a carbon price do not stop the calibration
 
 
 def test_models_saved_without_a_fallback_still_refuse(cfg, live, data):

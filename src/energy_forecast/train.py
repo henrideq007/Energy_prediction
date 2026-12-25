@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import joblib
 import pandas as pd
 
+from energy_forecast.calibration import calibrate
 from energy_forecast.config import Config
 from energy_forecast.features import feature_options, make_xy, with_baseline_columns, without_gas
 from energy_forecast.models import get_model
@@ -41,17 +42,21 @@ def interval_model(name: str) -> str:
 
 
 def _fit(cfg: Config, target: str, X: pd.DataFrame, y: pd.Series, name: str) -> dict:
-    """Point model `name`, plus the P10 / P90 models for the price."""
+    """Point model `name`, plus the P10 / P90 models for the price and the calibration of their range (D-36)."""
     model = get_model(name, target, X.columns, random_state=cfg["random_state"])
     model.fit(X, y)
     bundle = {"model": model, "features": list(X.columns), "target": target, "model_name": name}
     if target == cfg["targets"]["price"]:
-        bundle["quantiles"] = {}
-        for q in cfg["models"]["quantiles"]:
-            if q == 0.5:
-                continue
-            qm = get_model(interval_model(name), target, X.columns, random_state=cfg["random_state"], quantile=q)
-            bundle["quantiles"][q] = qm.fit(X, y)
+        def quantile_model(q: float):
+            return get_model(interval_model(name), target, X.columns, random_state=cfg["random_state"], quantile=q)
+
+        qs = [q for q in cfg["models"]["quantiles"] if q != 0.5]
+        bundle["quantiles"] = {q: quantile_model(q).fit(X, y) for q in qs}
+        cal = cfg["models"]["range_calibration"]
+        needs_cost = "_gas_" in name or (cal["scale"] == "cost" and COST in X)
+        known = (X[COST] > 0) if needs_cost else pd.Series(True, index=X.index)
+        bundle["range"] = None if len(qs) < 2 else calibrate(quantile_model, X[known], y[known], min(qs), max(qs), cal["months"], cal["scale"],
+                                                                cal["joint"], cfg.tz)
     return bundle
 
 
@@ -76,6 +81,7 @@ def train_final(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None,
 
         joblib.dump(bundle, out_dir / f"{target}.joblib")
         meta = {"target": target, "model": name, "fallback": bundle.get("fallback", {}).get("model_name"),
+                "range": bundle.get("range"), "fallback_range": bundle.get("fallback", {}).get("range"),
                 "n_rows": len(X), "n_features": X.shape[1],
                 "train_start": str(X.index.min()), "train_end": str(X.index.max()),
                 "trained_utc": datetime.now(timezone.utc).isoformat()}
