@@ -17,9 +17,11 @@ from datetime import date
 import joblib
 import pandas as pd
 
+from energy_forecast.calibration import apply_shifts, range_scale
 from energy_forecast.config import Config
 from energy_forecast.features import (BASELINE_ONLY_PREFIXES, baseline_frame, build_features,
                                       feature_options, source_before_delivery_day, without_gas)
+from energy_forecast.models.gas_relative import COST
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
@@ -145,14 +147,25 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
         Xt = rows.reindex(columns=b["features"])  # not strict: missing columns -> NaN (tree models cope)
         lo = 0 if target.startswith("gen_") else None  # production cannot be negative
         out[f"{target}_pred"] = pd.Series(b["model"].predict(Xt), index=rows.index).clip(lower=lo)
-        for q, qm in b.get("quantiles", {}).items():
-            out[f"{target}_p{int(q * 100)}"] = pd.Series(qm.predict(Xt), index=rows.index).clip(lower=lo)
+        for q, p in _range(b, Xt).items():
+            out[f"{target}_p{int(q * 100)}"] = p.clip(lower=lo)
         if target in clean:
             out[f"{target}_actual"] = clean.loc[rows.index, target]  # filled if already published
     out.index = out.index.tz_convert(tz)
     out.index.name = "delivery_hour_local"
     if use_fallback:
         out.attrs["fallback"] = f"models without gas and carbon prices ({', '.join(gas_gaps)} missing)"
+    return out
+
+
+def _range(bundle: dict, X: pd.DataFrame) -> dict[float, pd.Series]:
+    """Quantile forecasts, the outer two moved by the calibration of the last training (D-36)."""
+    out = {q: pd.Series(m.predict(X), index=X.index) for q, m in bundle.get("quantiles", {}).items()}
+    cal = bundle.get("range")
+    if cal:
+        lo, hi = min(out), max(out)
+        unit = range_scale(out[lo], out[hi], X.get(COST), cal["scale"])
+        out[lo], out[hi] = apply_shifts(out[lo], out[hi], unit, cal["shifts"])
     return out
 
 

@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-25 by agent (D-35 gas-relative price model)_
+_Last updated: 2026-12-25 by agent (D-36 calibrated price range)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -16,7 +16,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   to fallback models trained without them and writes it in the forecast JSON. Live from the first retrain after the merge.
 - **Current ranking (run `20261225-0853-b5c8`, D-33 inputs):** price `xgboost_gas_ratio` 16.39, XGBoost 17.94, LightGBM 18.12, random
   forest 19.27, ridge 19.75 €/MWh. The "Leaderboard" line below is the same data without D-33; production is identical.
-- P10-P90 covers 66% of hours over the year, not 80%: the range is too narrow. Not fixed.
+- **P10-P90 calibrated at every training (D-36, Proposed; active once Henri merges):** 66% → 79% of hours over the year, 67-92% by month
+  (`calibration.py`, `reports/range_calibration/README.md`). Models trained before it give the raw, too narrow range.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
@@ -91,4 +92,4 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-25 (interactive, started by Henri): D-35, gas-relative price model, journal `2026-12-25-gas-models.md`.
+2026-12-25 (interactive, started by Henri): D-36, calibrated P10-P90 range, journal `2026-12-25-range-calibration.md`.

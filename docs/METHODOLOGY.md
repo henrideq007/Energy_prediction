@@ -136,6 +136,10 @@ mentions remain baseline-only (D-16/D-29), and any driver it suggests still need
 - **15-min MTU**: since Oct 2025, intra-hour price shape is lost by hourly averaging. Possible extension: predict 96 quarter-hours.
 - **EUA carbon**: no free API → manual CSV for now.
 
+- **P10-P90 price range** (D-36): calibrated on the latest months so that it holds 80% of hours *on average*. Over Nov 2025 - Oct 2026
+  this gave 79%, between 67% and 92% depending on the month: a sudden change of regime is only followed after some weeks.
+  `reports/range_calibration/README.md`.
+
 ## 5. Model selection rule
 
 A model is promoted to production only if, on the walk-forward backtest:
