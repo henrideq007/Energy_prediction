@@ -297,7 +297,9 @@ def test_unfinished_cached_year_survives_a_failed_download(cfg, monkeypatch):
         assert len(pd.read_parquet(f)) == len(idx)
 
 
-def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch):
+@pytest.mark.parametrize("adopted", [[], ["nb_fc"]])
+def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch, adopted):
+    cfg.raw["features"]["price_families"] = adopted
     from energy_forecast.data import commodities, entsoe_extra, entsoe_source, jao_source, weather
     start, end = pd.Timestamp("2026-12-20", tz="UTC"), pd.Timestamp("2026-12-22", tz="UTC")
     idx = pd.date_range(start, end, freq="1h", tz="UTC", inclusive="left")
@@ -308,4 +310,29 @@ def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch):
     monkeypatch.setattr(elia, "fetch_elia", lambda *a, live=False: one("elia_live" if live else "elia"))
     for m, name in ((entsoe_extra, "fetch_entsoe_extra"), (jao_source, "fetch_jao")):
         monkeypatch.setattr(m, name, lambda *a: pytest.fail("candidate source queried"))
-    assert list(bd.build_dataset(cfg, start, end, save=False, live=True)) == ["price_da", "w_x", "ttf_gas", "elia_live"]
+    # the neighbour forecasts are downloaded only once a model uses them (D-33), without the neighbour actuals
+    queried = []
+    monkeypatch.setattr(entsoe_extra, "_client", lambda: None)
+    monkeypatch.setattr(entsoe_extra, "_cached_fetch", lambda c, name, *a: queried.append(name) or one("x"))
+    out = list(bd.build_dataset(cfg, start, end, save=False, live=True))
+    assert [c for c in out if not c.startswith("nb_")] == ["price_da", "w_x", "ttf_gas", "elia_live"]
+    assert {q.split("_")[0] for q in queried} == ({"loadfc", "wsfc", "genfc"} if adopted else set())
+    assert ("nb_FR_load_fc" in out) == bool(adopted)
+
+
+def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch):
+    """D-33: trained and live matrices agree, a hole in an adopted input stops the run, production models ignore them."""
+    df = data.assign(nb_FR_load_fc=data["load_forecast"] * 5, elia_wind_measured=data["gen_wind"])
+    bundles = {}
+    for target in cfg.all_targets:
+        train_final(cfg, df.loc[:"2024-08-10"], targets=[target], model_override="ridge")
+        bundles[target] = joblib.load(cfg.path("models_dir") / f"{target}.joblib")["features"]
+    adopted = {"nb_FR_load_fc_lag24", "nb_FR_load_fc_lag168", "elia_wind_measured_lag48", "elia_wind_measured_lag168"}
+    assert adopted <= set(bundles["price_da"])
+    assert not any(adopted & set(f) for t, f in bundles.items() if t != "price_da")
+
+    known = as_known_at_issue(df)
+    assert len(predict.predict_from_frame(cfg, known, DAY, strict=True)) == 24
+    known.loc[known.index >= pd.Timestamp("2024-08-19", tz=TZ), "nb_FR_load_fc"] = np.nan
+    with pytest.raises(LiveForecastError, match="nb_FR_load_fc_lag24"):
+        predict.predict_from_frame(cfg, known, DAY, strict=True)

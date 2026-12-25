@@ -19,7 +19,7 @@ import pandas as pd
 
 from energy_forecast.config import Config
 from energy_forecast.features import (BASELINE_ONLY_PREFIXES, baseline_frame, build_features,
-                                      source_before_delivery_day)
+                                      feature_options, source_before_delivery_day)
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
@@ -75,8 +75,8 @@ def missing_inputs(rows: pd.DataFrame, raw: pd.DataFrame, bundles: Mapping[str, 
     """{model input: number of delivery hours without a value}; empty when every input is there.
 
     Same-time inputs are checked in the `raw` data too, so that cleaning cannot interpolate over a hole
-    in tomorrow's forecasts. Exempt: a 24 h price lag on the last hour of the 25-h autumn day, which
-    points at day D itself and is never known at the issue time.
+    in tomorrow's forecasts. Exempt: a 24 h lag on the last hour of the 25-h autumn day, which points at
+    day D itself and is never known at the issue time.
     """
     known = source_before_delivery_day(rows.index, 24, tz)
     out = {}
@@ -87,7 +87,7 @@ def missing_inputs(rows: pd.DataFrame, raw: pd.DataFrame, bundles: Mapping[str, 
         gap = rows[f].isna()
         if f in raw:
             gap |= raw[f].reindex(rows.index).isna()
-        if f.startswith("price_da") and f.endswith("_lag24"):
+        if f.endswith("_lag24"):
             gap &= known
         if gap.any():
             out[f] = int(gap.sum())
@@ -112,12 +112,12 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
     `strict` (live forecast): stop on an unusable model or on any missing input, instead of letting the
     models cope with NaN.
     """
-    tz, fc = cfg.tz, cfg["forecast"]
+    tz = cfg.tz
     bundles = _load_bundles(cfg)
     if strict:
         check_bundles(bundles, cfg.all_targets)
     clean, _ = clean_and_validate(df, price_col=cfg["targets"]["price"], drop_constant=not strict)
-    X = build_features(clean, tz=tz, min_lag_actuals=fc["min_lag_actuals_h"], min_lag_prices=fc["min_lag_prices_h"])
+    X = build_features(clean, **feature_options(cfg))
     # a bundle trained as `tso_forecast` lists fc_* in its features: make them available (D-29)
     b = baseline_frame(clean)
     X = X.join(b[[c for c in b.columns if c not in X.columns]])

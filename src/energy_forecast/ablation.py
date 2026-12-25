@@ -4,6 +4,9 @@ Every run uses the walk-forward folds, models and hyper-parameters of `backtest.
 set changes (default matrix vs default + one family). Predictions are cached per (feature set, model,
 seed, fold), so an interrupted run resumes and extra seeds only cost their own fits.
 
+The reference `base` holds no candidate family at all, not even the adopted ones (D-33): to test a new family on
+top of them, compare `nb_fc+elia_live+<new>` with `nb_fc+elia_live`.
+
 Verdict rule, fixed before the first run (D-15): KEEP a family only if, for BOTH gradient-boosting
 models, the mean fold MAE goes down AND a majority of the folds improves. Otherwise DROP.
 Fold MAEs are averaged over seeds first, because the seed alone moves the MAE.

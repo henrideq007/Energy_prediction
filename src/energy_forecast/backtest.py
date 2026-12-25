@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from energy_forecast.config import Config
-from energy_forecast.features import leakage_check, make_xy, with_baseline_columns
+from energy_forecast.features import feature_options, leakage_check, make_xy, with_baseline_columns
 from energy_forecast.metrics import all_metrics
 from energy_forecast.models import get_model
 from energy_forecast.periods import CSV_NAME as PERIOD_CSV
@@ -41,9 +41,8 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
                  n_folds: int | None = None, data_tag: str = "real",
                  candidate_families: list[str] | None = None) -> pd.DataFrame:
     """`candidate_families` (T45, opt-in): add these candidate families (config `candidate_features`)
-    to X — for the D-15 ablation. None = default feature set."""
+    to X, on top of the adopted ones (D-33) — for the D-15 ablation. None = default feature set."""
     tz = cfg.tz
-    fc = cfg["forecast"]
     bt = cfg["split"]["backtest"]
     targets = targets or [t for t in cfg.all_targets if t in df.columns]
     reports = cfg.path("reports_dir")
@@ -51,8 +50,7 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
     fold_rows, board_rows, period_tables = [], [], []
 
     for target in targets:
-        X, y = make_xy(df, target, tz=tz, min_lag_actuals=fc["min_lag_actuals_h"], min_lag_prices=fc["min_lag_prices_h"],
-                       candidate_families=candidate_families, candidate_policy=cfg.get("candidate_features"))
+        X, y = make_xy(df, target, **feature_options(cfg, target, candidate_families))
         bad = leakage_check(X)
         assert not bad, f"Leakage risk, same-time actual columns in features: {bad}"
         preds = pd.DataFrame({"y": y})
