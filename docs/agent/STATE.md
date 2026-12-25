@@ -29,7 +29,9 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - **Ablation (T56, 2026-12-24, `reports/ablation/README.md`, `scripts/run_ablation.py`):** 12 folds, 3 seeds, XGBoost +
   LightGBM. Proposal D-33: `nb_fc` + `elia_live` (−0.45 / −0.34 €/MWh). `elia_live` = `elia_other` without the solar
   week-ahead run Elia stopped on 2026-10-25. `nb_actual` passes the rule only through Oct 2026 → not proposed. Drop the rest.
-  Baseline on the 2026-12-20 data: 18.34 (XGBoost 3.5.0, seed 42), not 17.99; causes under study in another thread.
+- **Baseline drift explained (2026-12-25, `docs/METHODOLOGY.md` 6):** price XGBoost 17.99 → 18.34 = data +0.17 (Nov file had
+  0 MW solar forecast on 28-31 Oct), XGBoost 3.5.0 +0.06 (within noise), luck of the draw +0.12. Reference on the 20 Dec data, 3.2.0: 18.27
+  (6 seeds). D-34 Proposed: pinned versions. The leaderboard still holds the November run; re-run it on current data.
 - **EDA (T11, on main)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).

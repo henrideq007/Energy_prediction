@@ -11,11 +11,14 @@ Outputs (in reports/):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import platform
 import time
 import uuid
 from datetime import datetime, timezone
+from importlib.metadata import version
 
 import pandas as pd
 
@@ -28,6 +31,26 @@ from energy_forecast.periods import period_table
 from energy_forecast.split import walk_forward
 
 log = logging.getLogger(__name__)
+
+
+MODEL_LIBRARIES = ("scikit-learn", "lightgbm", "xgboost", "numpy", "pandas")
+
+
+def dataset_fingerprint(df: pd.DataFrame) -> str:
+    """Short hash of the index, column names and values: two runs are comparable only if it is the same."""
+    h = hashlib.sha256(repr([(c, str(t)) for c, t in df.dtypes.items()]).encode())
+    num = df.select_dtypes("number").columns
+    df = df.assign(**{c: df[c] + 0.0 for c in num})   # -0.0 -> 0.0: pandas versions hash it differently
+    h.update(pd.util.hash_pandas_object(df, index=True).to_numpy().tobytes())
+    return h.hexdigest()[:12]
+
+
+def provenance(df: pd.DataFrame, random_state: int) -> dict:
+    """What a backtest number depends on besides the code: data, seed, library versions, operating system."""
+    return {"dataset": {"sha256": dataset_fingerprint(df), "rows": len(df), "end": str(df.index.max())},
+            "random_state": random_state,
+            "env": {"python": platform.python_version(), "os": platform.system(),
+                    **{lib: version(lib) for lib in MODEL_LIBRARIES}}}
 
 
 def _models_for(cfg: Config, target: str, override: list[str] | None) -> list[str]:
@@ -103,6 +126,7 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
     with open(reports / "experiments.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps({"run_id": run_id, "utc": datetime.now(timezone.utc).isoformat(), "data": data_tag,
                             "folds": len(folds), "first_test_month": bt["first_test_month"], **extra,
+                            **provenance(df, cfg["random_state"]),
                             "leaderboard": board.round(4).to_dict(orient="records")}) + "\n")
     return board
 
