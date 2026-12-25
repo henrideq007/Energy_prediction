@@ -107,6 +107,13 @@ def test_mix_values_and_effects():
     assert (e["dMAE"], e["ci95_low"], e["ci95_high"], e["Bias"]) == (-2, -2, -2, 8)
 
 
+def test_row_order_of_the_predictions_does_not_matter():
+    p = _all_models([10, 9, 8], [8, 8, 8], [-4, 20, -4])
+    key = ["features", "model", "fold"]
+    a, b = (gm.variants(x).groupby(key)["p"].mean() for x in (p, p.sample(frac=1, random_state=0)))
+    pd.testing.assert_series_equal(a, b)
+
+
 def test_past_weight_never_uses_the_month_it_is_applied_to():
     idx = range(3)
     fold, y = pd.Series(["a", "b", "c"], idx), pd.Series(0.0, idx)

@@ -47,7 +47,7 @@ def past_weights(y: pd.Series, p: pd.Series, ridge: pd.Series, fold: pd.Series) 
 
 def variants(preds: pd.DataFrame) -> pd.DataFrame:
     """Long predictions (features = variant, model = boosting model) from the fits of one feature set."""
-    wide = {(m, s): g for (m, s), g in preds.groupby(["model", "seed"])}
+    wide = {(m, s): g.sort_index() for (m, s), g in preds.groupby(["model", "seed"])}   # same row order everywhere
     ridge = next(g["p"] for (m, _), g in wide.items() if m == "ridge")   # no randomness: one fit serves every seed
     frames = []
     for seed in sorted({s for m, s in wide if m in TREES}):

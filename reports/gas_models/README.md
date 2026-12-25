@@ -1,8 +1,10 @@
 # Do the price models get better when gas rises if they learn the price relative to gas, or are mixed with ridge?
 
 **Relative to gas: yes.** A model of price ÷ running cost of a gas plant lowers the error by about 1.5 €/MWh over the year (8%), and by
-about 2 €/MWh in July-October 2026. It helps in all three market periods, for XGBoost and LightGBM, with and without the D-33 data.
-**Mixing with ridge: no.** It helps in July-October but costs as much in the calm winter, so the year is unchanged.
+about 2 €/MWh in July-October 2026. It holds for XGBoost and LightGBM, with and without the D-33 data; in the calm winter without D-33 the gain is
+within noise.
+**Mixing with ridge: little or nothing.** A half-half mix helps in July-October but costs as much in the calm winter, so the year is unchanged.
+Learning the share of ridge from earlier months gains 0.2 to 0.3 €/MWh, and passes the rule only with D-33.
 
 Real data (`dataset_clean.parquet` sha256 `5a2634938132`, release of 20 Dec 2026). 12 monthly walk-forward folds, Nov 2025 to Oct 2026,
 expanding window, seeds 42, 43 and 44, pinned libraries (XGBoost 3.2.0, LightGBM 4.7.0), ERA5 weather (observed).
@@ -28,7 +30,8 @@ MAE in €/MWh. In brackets: change against XGBoost as it is today (negative = b
 
 Same months, whole year: ridge 20.59 (19.75 with D-33), `naive_day` 28.87, `seasonal_naive_week` 36.51. The gas-relative XGBoost has
 rMAE 0.463 (0.503 today), direction accuracy 0.834 (0.833) and peak-hour hit 0.830 (0.809).
-LightGBM agrees: `gas_ratio` changes the year by -1.48 without D-33 and -1.43 with it. All variants, periods and metrics are in the CSV files.
+LightGBM agrees on the error: `gas_ratio` changes the year by -1.48 without D-33 and -1.43 with it. Its peak-hour hit does not
+improve (0.816 → 0.808 without D-33). All variants, periods and metrics are in the CSV files.
 
 By market period, change for `gas_ratio`:
 
@@ -59,12 +62,13 @@ mean still improves without October 2026.
 - **It is the relative price that helps, not the weighting.** Dividing by cost also gives less weight to the expensive 2022 crisis. A
   control with those weights on the ordinary price (`gas_weight`) does not improve XGBoost: +0.26 [-0.32, +0.82] over the year.
 - **Ridge's advantage is mostly explained.** In July-October the gas-relative XGBoost beats ridge by 2.0 €/MWh [0.05, 4.2] without D-33;
-  with D-33 the 1.6 lead is within noise. Adding ridge to it does not help over the year (+0.77 [+0.22, +1.27] without D-33).
-- **Mixing two tree models** (`mix_trees`, control) changes XGBoost by -0.09, so averaging alone is not worth it either.
+  with D-33 the 1.6 lead is within noise, and so is LightGBM's lead (1.2 without D-33, 0.6 with it). Adding ridge to it does not help over the year (+0.77 [+0.22, +1.27] without D-33).
+- **Mixing two tree models** (`mix_trees`, control) gives 18.28 without D-33: 0.09 better than XGBoost alone, 0.21 better than LightGBM alone.
+  Averaging alone explains little of the gain.
 
 ## How it works
-Cost = `ccgt_srmc` = gas ÷ 0.5 + 0.37 × carbon, already a default feature. Its gas and carbon closes are the D-2 ones, known at the 11:00
-issue time. The target and every price feature are divided by that cost, and the forecast is multiplied back.
+Cost = `ccgt_srmc` = gas ÷ 0.5 + 0.37 × carbon, already a default feature. Its gas and carbon closes date from D-2 or earlier, known at the
+11:00 issue time. The daily value changes at 00:00 UTC, so the first one or two local hours of a day use the close before. The target and every price feature are divided by that cost, and the forecast is multiplied back.
 Code: `src/energy_forecast/models/gas_relative.py`.
 
 ## Limits
@@ -74,4 +78,5 @@ Code: `src/energy_forecast/models/gas_relative.py`.
 - Observed weather makes every error optimistic, for all models alike.
 - Only the point forecast was tested. The P10-P90 interval still comes from ordinary LightGBM models.
 - **Not in production.** The variants are in the model registry but in no list of `config.yaml`, so `backtest` and `train` ignore them.
-  Adoption needs Henri's decision, then: the config change, a new leaderboard, a retrain, and the interval models made consistent.
+  Adoption needs Henri's decision, then: the config change, a new leaderboard, a retrain, the interval models made consistent, and a
+  fallback for a missing gas or carbon price: this model refuses to forecast without them.
