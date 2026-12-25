@@ -6,3 +6,5 @@ Interactive, started by Henri. Branch `claude/project-thread-tj6gd0`.
   for him: workflows, agent rules, `config/config.yaml`, `docs/DECISIONS.md`.
 - First run on `main` (51689428704): rules ran cleanly, no pull request was open.
 - Proposed to Henri: update RUNBOOK sections 3 and 6, which still say that he merges every pull request.
+- PR #17 (these notes) was meant to be the first automatic merge, but was merged by hand before CI finished. The pull
+  request that adds this line is the next test: if nobody merged it by hand, the merge job works on GitHub.
