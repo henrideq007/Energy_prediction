@@ -130,7 +130,8 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
         raise ValueError(f"No feature rows for {day} — is the dataset long enough?")
     gaps = missing_inputs(rows.reindex(hours), df, bundles, tz)
     gas_gaps = sorted(set(gaps) - set(without_gas(gaps)))
-    if gas_gaps:
+    use_fallback = bool(gas_gaps) and any("fallback" in b for b in bundles.values())
+    if use_fallback:
         log.warning("%s missing for %s: using the fallback models trained without gas and carbon prices", ", ".join(gas_gaps), day)
         bundles = {t: b.get("fallback", b) for t, b in bundles.items()}
         gaps = missing_inputs(rows.reindex(hours), df, bundles, tz)
@@ -150,7 +151,7 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
             out[f"{target}_actual"] = clean.loc[rows.index, target]  # filled if already published
     out.index = out.index.tz_convert(tz)
     out.index.name = "delivery_hour_local"
-    if gas_gaps:
+    if use_fallback:
         out.attrs["fallback"] = f"models without gas and carbon prices ({', '.join(gas_gaps)} missing)"
     return out
 

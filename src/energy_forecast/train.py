@@ -12,6 +12,7 @@ import pandas as pd
 from energy_forecast.config import Config
 from energy_forecast.features import feature_options, make_xy, with_baseline_columns, without_gas
 from energy_forecast.models import get_model
+from energy_forecast.models.gas_relative import COST
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +63,10 @@ def train_final(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None,
     for target in targets:
         X, y = make_xy(df, target, **feature_options(cfg, target))
         name = model_override or pick_best(cfg, target)
+        if "_gas_" in name and not (COST in X and (X[COST] > 0).any()):
+            ordinary = name.partition("_gas_")[0]
+            log.warning("%s: no gas or carbon price at all in the data, training %s instead of %s", target, ordinary, name)
+            name = ordinary
         Xm = with_baseline_columns(X, df, name)  # fc_* only for the tso_forecast baseline (D-29)
         bundle = _fit(cfg, target, Xm, y, name)
         no_gas = without_gas(Xm.columns)

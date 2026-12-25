@@ -9,7 +9,8 @@ Same data and inputs as the run below, one more price model. `backtest_period_me
 | XGBoost | 10.30 | 19.72 | 23.61 | −20.6 |
 | Ridge | 14.72 | 21.26 | 23.16 | −5.2 |
 
-- **It is the best model in every period.** Its lead on ridge in July-October (1.7) is within noise (95% interval −0.3 to +3.9).
+- **It is the best model in every period.** Its lead on ridge in July-October (1.7) is within noise (95% interval −0.3 to +3.9,
+  `gas_models.block_ci` on the hourly predictions, blocks of 7 days).
 - **October is still forecast too low**, by less than before.
 
 ## Earlier update, same day: run `20261225-0019-7069`, with the price inputs of D-33

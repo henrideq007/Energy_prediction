@@ -32,7 +32,7 @@ import pandas as pd
 
 log = logging.getLogger(__name__)
 
-GAS_PREFIXES = ("ttf_gas", "eua_carbon", "ccgt_srmc")
+GAS_PREFIXES = ("ttf_gas", "eua_carbon", "ccgt_srmc")   # add any new default feature built from these prices
 KNOWN_AHEAD_PREFIXES = ("load_forecast", "w_", "ttf_gas", "eua_carbon")
 # Elia's wind/solar forecast run published at 11:00 D-1 = known at the 11:00 issue time (D-29)
 KNOWN_AHEAD_COLUMNS = ("elia_wind_dayahead11hforecast", "elia_solar_dayahead11hforecast",

@@ -143,6 +143,20 @@ def test_missing_gas_or_carbon_price_uses_the_fallback_models(cfg, live, data):
         live(df=df.drop(columns="load_forecast"))
 
 
+@pytest.mark.parametrize("hole, expected", [("2024-08-01", "xgboost_gas_ratio"), ("2024-01-01", "xgboost")])
+def test_training_survives_a_dead_carbon_source(cfg, data, monkeypatch, hole, expected):
+    """The weekly retrain must not stop: rows without a price are left out, or the ordinary model is trained."""
+    from energy_forecast import train
+    small = train.get_model
+    monkeypatch.setattr(train, "get_model", lambda *a, **k: small(*a, **k).set_params(
+        **{("regressor__" if "_gas_" in a[0] else "") + "n_estimators": 5}))
+    df = data.loc[: "2024-08-10"].copy()
+    df.loc[hole:, "eua_carbon"] = np.nan
+    train_final(cfg, df, targets=["price_da"], model_override="xgboost_gas_ratio")
+    b = joblib.load(cfg.path("models_dir") / "price_da.joblib")
+    assert b["model_name"] == expected and b["fallback"]["model_name"] == "xgboost"
+
+
 def test_models_saved_without_a_fallback_still_refuse(cfg, live, data):
     for f in cfg.path("models_dir").glob("*.joblib"):
         b = joblib.load(f)

@@ -16,14 +16,14 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   to fallback models trained without them and writes it in the forecast JSON. Live from the first retrain after the merge.
 - **Current ranking (run `20261225-0853-b5c8`, D-33 inputs):** price `xgboost_gas_ratio` 16.39, XGBoost 17.94, LightGBM 18.12, random
   forest 19.27, ridge 19.75 €/MWh. The "Leaderboard" line below is the same data without D-33; production is identical.
-- P10-P90 covers 66% of hours, not 80% (64-66% with either form): the range is too narrow. Not fixed.
+- P10-P90 covers 66% of hours over the year, not 80%: the range is too narrow. Not fixed.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
   ENTSO-E `fc_*` (6PM run) are **baseline-only** (`tso_forecast`); `features.leakage_check()` rejects them.
 - Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo TTF daily from 2019 in the 2026-12-20
   data, THE as filler (the IMF monthly proxy before Oct 2021 only affects older versions, incl. the EDA); `eua_carbon` = EEX + ETC ratio.
-- **Leaderboard = run `20261225-0023-aec6`** (Nov 2025 → Oct 2026, data of 20 Dec, pinned versions, default features): price
+- **Earlier leaderboard, without D-33: run `20261225-0023-aec6`** (Nov 2025 → Oct 2026, data of 20 Dec, pinned versions, default features): price
   XGBoost MAE 18.39 €/MWh, rMAE 0.50 (LightGBM 18.49, level within noise; naive_day 28.87); wind LightGBM 207 MW beats
   `tso_forecast` 244; solar LightGBM 169 (`tso_forecast` 168), total ridge 711 (`tso_forecast` 566, 18:00 run = upper
   bound, T50). Models picked by `train` unchanged from the November run. Jul-Oct price: ridge is level with XGBoost.
@@ -79,11 +79,11 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   carries its journals) → old branch can be deleted.
 
 ## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
-1. [agent] After D-33 is merged: retrain `models-latest`, then one `predict --off-schedule` test run (the new inputs were never
+1. [agent] After D-35 is merged: retrain `models-latest`, then one `predict --off-schedule` test run (the new inputs were never
    tested live: ENTSO-E is unreachable from the cloud).
 2. EDA candidates: done, nothing to adopt (`reports/ablation_signals/README.md`).
 3. T55 done, merged (PR #14): `reports/market_periods.md`. Price MAE ~10 in calm winter, ~20-23 since March; trees ~20 €/MWh
-   too low in Oct 2026 and level with ridge in H2; follow-up idea there. Predictions of the leaderboard run exist only on Henri's laptop.
+   too low in Oct 2026 and level with ridge in H2; follow-up done (D-35). Predictions of the leaderboard run exist only on Henri's laptop.
 4. [agent] T53: pubtimes log analysis with `--summarise` at 11:00 and 11:11 (incl. A65) — High, ≥ 10 days after the
    repaired check is merged.
 5. [agent] Low: `price_da_lag24` DST fix (T57, needs Henri's OK); BE nuclear unav H1 2022 vs raw A80 (T58).
@@ -91,4 +91,4 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-25 (interactive, started by Henri): D-33 adopted for the price models, journal `2026-12-25-d33.md`.
+2026-12-25 (interactive, started by Henri): D-35, gas-relative price model, journal `2026-12-25-gas-models.md`.

@@ -90,8 +90,10 @@ Two checks, `python scripts/check_gas_switch.py` (seed 42, D-33 data, `switch_ch
 | Ordinary LightGBM | 4.58 | 65% | 13% / 22% | 40.4 | 93% |
 | **Price ÷ gas cost** | **4.15** | 66% | 14% / 20% | 37.7 | 97% |
 
+In July-October the loss also falls (5.58 → 4.95), but the narrower range holds slightly fewer hours (64% → 62%).
 Better, but the range holds only two hours in three with either form. It should not be read as an 80% range until it is calibrated.
 
 **Fallback when the gas or carbon price is missing.** The model divides by that price, so `predict` then uses ordinary models trained without
 gas and carbon, for all targets, and writes it in the forecast file. MAE over the year, normal → fallback: price 16.39 → 18.08 €/MWh, solar
 169 → 170, wind 207 → 208, total 711 → 716 MW. Gas counts as missing after 10 days without a quote, carbon after 50.
+Training leaves out the hours without a price; `backtest` stops if a test month has such hours.
