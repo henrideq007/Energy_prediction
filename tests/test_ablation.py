@@ -56,3 +56,17 @@ def test_run_is_cached_and_base_has_no_candidate(tmp_path, monkeypatch):
     assert set(cols["wfr+cap"]) - set(cols["wfr"]) == {"cap_BE_nuclear"}
     monkeypatch.setattr(ab, "_fit_predict", None)   # a second run must not fit anything
     pd.testing.assert_frame_equal(a, ab.run_ablation(Config(raw), df, ["wfr", "wfr+cap"], tmp_path, **kw))
+
+
+def test_removing_a_default_column_scores_the_effect_of_having_it(tmp_path):
+    # the model is worse without the column -> having it helps -> KEEP, with a negative dMAE and interval
+    p = _preds({**BASE_ERR, ("base-x", "xgboost"): [11, 11, 11], ("base-x", "lightgbm"): [11, 11, 11]})
+    d = ab.fold_deltas(p)
+    assert (d.loc[d["features"] == "base-x", "dMAE"] == -1).all()
+    assert ab.verdicts(d).to_dict() == {"base-x": "KEEP"}
+    assert ab.bootstrap_ci(p, "base-x", "xgboost", "Europe/Brussels", n=50) == pytest.approx((-1, -1))
+
+    X = pd.DataFrame({"a": [1.0], "b": [2.0]})
+    assert ab.feature_columns(X, X, ["base", "base-a"], {}, "Europe/Brussels") == {"base": ["a", "b"], "base-a": ["b"]}
+    with pytest.raises(ValueError, match="not a default feature"):
+        ab.feature_columns(X, X, ["base-zzz"], {}, "Europe/Brussels")
