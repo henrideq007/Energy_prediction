@@ -50,6 +50,9 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (D-32 Proposed). `models-latest` must be retrained after the merge: the current solar/total models are refused.
   Never run end to end yet: ENTSO-E is unreachable from cloud sessions. Unknown: when `ods210` gets tomorrow's solar
   11AM values. It is not pre-filled like wind, so if it is late, `predict` refuses (the pubtimes log will tell).
+- **Automatic merging (2026-12-25, PR #16):** `auto-merge.yml` merges ready `claude/*` and `agent/*` PRs minutes after CI passes.
+  Open a PR as a draft until its review is done. Waiting for Henri: workflows, agent rules, `config/config.yaml`,
+  `docs/DECISIONS.md`, label `hold`. Conflict or red tests: one comment on the PR, then merge main in and push.
 
 ## Open questions (Henri decides)
 - D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?
