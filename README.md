@@ -69,9 +69,10 @@ VS Code: open the folder, accept the recommended extensions, select the `.venv` 
 | Real-data refresh + retrain → releases `data-latest`, `models-latest` | `.github/workflows/fetch-data.yml` | weekly (Sunday) |
 | Publication-time log of D-1 TSO forecasts (D-16) → release `pubtimes` | `.github/workflows/publication-times.yml` | 10:30 to 12:20 Brussels, daily |
 | Live forecast for tomorrow → release `forecasts` | `.github/workflows/daily-forecast.yml` | 11:11 to 11:41 Brussels, off until `DAILY_FORECAST_ENABLED=true` |
+| Merge of Claude's tested pull requests | `.github/workflows/auto-merge.yml` | after each CI run |
 | Project development (one Notion task → one PR) | Claude Code agents: `CLAUDE.md`, `.claude/agents/`, `.claude/skills/next-task`, rules in `docs/agent/RUNBOOK.md` | nightly scheduled task ([`docs/agent/SCHEDULED_TASK.md`](docs/agent/SCHEDULED_TASK.md)) |
 
-Agents never merge: every change arrives as a pull request reviewed by Henri.
+Every change arrives as a pull request. Agents never merge by hand: `auto-merge.yml` merges their pull requests once the tests pass on top of the current `main`. It leaves to Henri those that change the agents' rules or workflows, `config/config.yaml` or `docs/DECISIONS.md`. A draft or the label `hold` also keeps a pull request waiting.
 
 ## Repository layout
 
