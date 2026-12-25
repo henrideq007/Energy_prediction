@@ -11,6 +11,8 @@ accepted 2026-12-24. Phase 2 EDA = T11, on main via PR #7 (merged 2026-12-02).
 Phase 1 still open on one exit criterion: publication times (pubtimes log ready, T53 in Backlog).
 
 ## What is true right now
+- **Ranking with D-33 (run `20261225-0019-7069`, the current `reports/leaderboard.csv`):** price XGBoost 17.94, LightGBM 18.12, random
+  forest 19.27, ridge 19.75 €/MWh. The next backtest line describes the same data without D-33; production is identical.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
@@ -73,8 +75,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   carries its journals) → old branch can be deleted.
 
 ## Next tasks (agent Backlog, ready to promote — Henri decides; highest priority first)
-1. [agent] After D-33 is merged: commit the full ranking with the new price features (price XGBoost 17.94, seed 42), then
-   retrain `models-latest`. No live run has been tested with the new inputs (ENTSO-E is unreachable from the cloud).
+1. [agent] After D-33 is merged: retrain `models-latest`, then one `predict --off-schedule` test run (the new inputs were never
+   tested live: ENTSO-E is unreachable from the cloud).
 2. EDA candidates: done, nothing to adopt (`reports/ablation_signals/README.md`).
 3. T55 done, merged (PR #14): `reports/market_periods.md`. Price MAE ~10 in calm winter, ~20-23 since March; trees ~20 €/MWh
    too low in Oct 2026 and level with ridge in H2; follow-up idea there. Predictions of the leaderboard run exist only on Henri's laptop.
