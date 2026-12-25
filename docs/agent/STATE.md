@@ -17,9 +17,10 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   ENTSO-E `fc_*` (6PM run) are **baseline-only** (`tso_forecast`); `features.leakage_check()` rejects them.
 - Sources D-23..D-28 (`docs/DATA_SOURCES.md`): `ttf_gas` = Yahoo TTF daily from 2019 in the 2026-12-20
   data, THE as filler (the IMF monthly proxy before Oct 2021 only affects older versions, incl. the EDA); `eua_carbon` = EEX + ETC ratio.
-- Backtest after D-29 (Henri, run `20261122-1954-8772`, Nov 2025 → Oct 2026): price XGBoost MAE 17.99 €/MWh,
-  rMAE 0.49 (naive_day 28.87); wind LightGBM 207 MW beats `tso_forecast` 244; solar/total `tso_forecast` still best
-  (but 18:00 run = upper bound, T50).
+- **Leaderboard = run `20261225-0023-aec6`** (Nov 2025 → Oct 2026, data of 20 Dec, pinned versions, default features): price
+  XGBoost MAE 18.39 €/MWh, rMAE 0.50 (LightGBM 18.49, level within noise; naive_day 28.87); wind LightGBM 207 MW beats
+  `tso_forecast` 244; solar LightGBM 169 (`tso_forecast` 168), total ridge 711 (`tso_forecast` 566, 18:00 run = upper
+  bound, T50). Models picked by `train` unchanged from the November run. Jul-Oct price: ridge is level with XGBoost.
 - **Candidate families (T45, on main, D-30 Accepted):** `features.candidate_features` + hard floors
   `CANDIDATE_MIN_LAG_H`, config `candidate_features` (10 families), opt-in only (`backtest --candidates FAMILY ...`).
   Lags: xch / nb actuals 48+168 h; nb forecasts, fb_BE, Elia week-ahead & latest day-ahead 24+168 h (until T53);
@@ -33,7 +34,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (already a default feature) has no measurable benefit but stays. `run_ablation.py` can now remove a default column (`base-<col>`).
 - **Baseline drift explained (2026-12-25, `docs/METHODOLOGY.md` 6):** price XGBoost 17.99 → 18.34 = data +0.17 (Nov file had
   0 MW solar forecast on 28-31 Oct), XGBoost 3.5.0 +0.06 (within noise), luck of the draw +0.12. Reference on the 20 Dec data, 3.2.0: 18.27
-  (6 seeds). D-34 Proposed: pinned versions. The leaderboard still holds the November run; re-run it on current data.
+  (6 seeds). D-34 Proposed: pinned versions. Leaderboard re-run on 2026-12-25.
 - **EDA (T11, on main)**: `src/energy_forecast/eda.py`, `scripts/run_eda.py` → `reports/eda/eda_summary.md`. Mean price
   39.8 / 187.6 / 87.6 €/MWh (pre / crisis / post); merit-order slope 8.1 / 34.9 / 18.3 €/MWh per GW;
   negative hours 71 (2019) → 519 (2025), 72% at 11–16h; H2 2026 rising-gas regime (gas 45 → 104, BE 112 → 248).
