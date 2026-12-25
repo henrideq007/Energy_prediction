@@ -44,7 +44,9 @@ def as_known_at_issue(df, day=DAY):
     end = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize(TZ).tz_convert("UTC")
     df = df.loc[(df.index >= d0 - pd.Timedelta(days=predict.HISTORY_DAYS)) & (df.index < end)].copy()
     df.loc[df.index >= d0, [c for c in df if c.startswith(("price_da", "fc_"))]] = np.nan
-    df.loc[df.index >= d0 - pd.Timedelta(hours=14), [c for c in df if c.startswith(("gen_", "load_actual"))]] = np.nan
+    df.loc[df.index >= d0, [c for c in df if c.startswith("nb_")]] = np.nan
+    df.loc[df.index >= d0 - pd.Timedelta(hours=14),
+           [c for c in df if c.startswith(("gen_", "load_actual")) or c.endswith("_measured")]] = np.nan
     return df
 
 
@@ -318,6 +320,17 @@ def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch, adopted):
     assert [c for c in out if not c.startswith("nb_")] == ["price_da", "w_x", "ttf_gas", "elia_live"]
     assert {q.split("_")[0] for q in queried} == ({"loadfc", "wsfc", "genfc"} if adopted else set())
     assert ("nb_FR_load_fc" in out) == bool(adopted)
+
+
+def test_24h_lag_is_excused_only_on_the_last_hour_of_the_25_hour_day():
+    hours = pd.date_range("2025-10-26", "2025-10-27", freq="1h", tz=TZ, inclusive="left").tz_convert("UTC")
+    col = "nb_FR_load_fc_lag24"
+    rows = pd.DataFrame({col: 1.0}, index=hours)
+    rows.iloc[-1] = np.nan
+    bundles = {"price_da": {"features": [col]}}
+    assert len(hours) == 25 and predict.missing_inputs(rows, rows, bundles, TZ) == {}
+    rows.iloc[-2] = np.nan
+    assert predict.missing_inputs(rows, rows, bundles, TZ) == {col: 1}
 
 
 def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch):

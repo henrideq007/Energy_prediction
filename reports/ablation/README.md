@@ -52,6 +52,8 @@ The change is the mean of the 12 monthly changes; the interval is for all test h
 The runs above use XGBoost 3.5.0; the laptop, CI and the weekly retrain use 3.2.0. Same test with XGBoost 3.2.0 and scikit-learn
 1.9.1, 3 seeds: 18.36 → 17.93, change −0.43 [−0.64, −0.22], better in 10 of 12 months, −0.29 without October. The four
 abnormal days of 28 to 31 October account for only 0.02 of the 0.43. LightGBM is 4.7.0 in both environments and was not re-run.
+Command: `python scripts/run_ablation.py --seeds 42 43 44 --models xgboost --families nb_fc+elia_live`; by month in
+`confirmation_xgboost320_folds.csv`.
 
 ## Limits
 - The families were chosen on the same 12 months that measure them, so the combined gains are slightly optimistic.

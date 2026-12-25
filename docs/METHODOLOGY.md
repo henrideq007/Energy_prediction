@@ -108,8 +108,10 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 
 `--off-schedule` skips only the time check, for tests, and saves under `forecast_<D>_off_schedule.*`.
 The live run downloads the neighbour forecasts (D-33) and no other candidate source (D-24). Because of the rule above, a
-missing neighbour or Elia value also stops the price forecast: in 2026 to 20 December, 5 days had such a gap, which would
-have stopped about 11 of 354 forecasts through the 24, 48 and 168 h lags (estimate from the stored data). Wind and solar for D come from Elia's near-real-time
+missing neighbour or Elia value also stops the price forecast: in 2026 to 20 December, 4 days had such a gap after cleaning, which
+would have stopped 7 of 354 forecasts through the 24, 48 and 168 h lags. Measured wind for D-2 has a single source, `ods031`, refreshed
+in the morning: a late refresh also stops the forecast. The week-ahead and latest day-ahead wind of D-1 come from `ods086` live but
+from `ods031` in training; whether the two agree has not been checked. Wind and solar for D come from Elia's near-real-time
 datasets (`docs/DATA_SOURCES.md`).
 
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`

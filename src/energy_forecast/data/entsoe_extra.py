@@ -1,7 +1,7 @@
 """ENTSO-E — extra series collected in Phase 1 (candidate data points DP-025..DP-044).
 
-None of these columns enter the model automatically: `features.py` only picks up the core
-prefixes; `features.candidate_features` (T45) adds them on request with their publication lags. Prefixes used here (decision D-24):
+Only the neighbour forecasts enter a model, the price (D-33): `features.py` otherwise picks up the core
+prefixes only; `features.candidate_features` (T45) adds them on request with their publication lags. Prefixes used here (decision D-24):
 
     nb_<ZONE>_*      neighbour fundamentals (FR, NL, DE_LU): load forecast, wind/solar forecast,
                      generation forecast, actual load, FR actual nuclear generation

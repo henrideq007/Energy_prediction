@@ -6,7 +6,7 @@ for leakage (decision D-16):
     dayahead11hforecast  issued on D-1 at 11:00               -> same-time feature per D-29, pending the D-16 check (T52)
     dayaheadforecast     latest day-ahead run (D-1 evening)   -> after our issue time
     measured             estimated actual production          -> lag-only
-Columns are prefixed `elia_` so features.py ignores them until Phase 3 decides (D-15, D-24).
+Used by every model: the 11AM run (D-29). By the price models, lagged: the other runs of `elia_live` (D-33).
 
 Datasets (checked 3 Nov 2026 on opendata.elia.be):
     ods031  wind, historical, 15-min, from 2015, 5 rows per timestamp (offshore + region x grid) -> summed
