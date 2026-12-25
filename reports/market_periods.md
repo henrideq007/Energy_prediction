@@ -1,8 +1,27 @@
 # Do the models hold up when the market changes? (T55)
 
-Real data, run `20261122-1954-8772` (the leaderboard run): 12 monthly walk-forward folds, Nov 2025 to Oct 2026. No model
+## Update, 25 Dec 2026: run `20261225-0023-aec6`
+The ranking was re-run on the data of 20 Dec 2026 with the pinned libraries, and `backtest_period_metrics.csv` now holds
+that run. The rest of this page describes the November run, kept as written. Price, MAE in €/MWh (November run in brackets):
+
+| Period | XGBoost | LightGBM | Ridge |
+|---|---|---|---|
+| `calm_winter` | 10.55 (10.49) | 10.54 (10.57) | 15.44 (15.38) |
+| `spring_negative` | 19.98 (19.88) | 19.64 (19.85) | 21.94 (22.45) |
+| `rising_gas` | 24.47 (23.43) | 25.10 (23.79) | 24.28 (24.05) |
+
+- **XGBoost no longer leads ridge in July-October**: the difference is +0.2 €/MWh (95% interval −1.9 to +2.4, blocks of
+  7 days). It was −0.6 in the November run, already within noise.
+- **The low bias in October is a little larger**: −23.8 for XGBoost (−20.4 before). November's data had a solar forecast
+  of 0 MW on 28-31 Oct, which hid part of it (`docs/METHODOLOGY.md` section 6).
+- **Solar improves in the same period** with the corrected forecast: LightGBM 180 MW (198 before), level with
+  `tso_forecast` (187) within noise. The other readings below still hold.
+
+# November run
+
+Real data, run `20261122-1954-8772` (the leaderboard run until 25 Dec 2026): 12 monthly walk-forward folds, Nov 2025 to Oct 2026. No model
 was refitted: the split uses the hourly predictions saved by that run, which reproduce every recorded monthly MAE.
-Full table, by period and by month: `backtest_period_metrics.csv`. Command: `python -m energy_forecast periods`; it needs the
+Full table, by period and by month: `backtest_period_metrics.csv` as of commit `f22c597`. Command: `python -m energy_forecast periods`; it needs the
 `predictions_<target>.parquet` files of the run in `reports/`, which are not in git (`backtest` writes them). The intervals,
 the within-day deviation and the gas, negative-price and nuclear figures were computed separately from the same files and
 the dataset of that run.
