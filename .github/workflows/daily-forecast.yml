@@ -1,7 +1,8 @@
 # Phase 5: produce tomorrow's 24h forecast every day in the cloud, between 11:00 and 12:00 Brussels on D-1.
 #
 # GitHub starts scheduled runs of this repository hours late, so no cron line can aim at 11:11. Instead one
-# run is requested every hour (same method as publication-times.yml):
+# run is requested every hour. Each hour has its own cron line: with a single "41 * * * *" GitHub started only
+# 3 runs on 25 Dec 2026, against about 13 a day for the 14 separate lines publication-times.yml had before.
 #   - a run that starts between 06:00 and 11:50 Brussels waits, then tries at 11:11, 11:26 and 11:41 until
 #     every input is published;
 #   - any other scheduled run, or one that finds tomorrow's forecast already published, does nothing.
@@ -19,7 +20,31 @@ name: Daily forecast
 on:
   workflow_dispatch:
   schedule:
-    - cron: "41 * * * *"
+    # one line per hour on purpose, see above
+    - cron: "41 0 * * *"
+    - cron: "41 1 * * *"
+    - cron: "41 2 * * *"
+    - cron: "41 3 * * *"
+    - cron: "41 4 * * *"
+    - cron: "41 5 * * *"
+    - cron: "41 6 * * *"
+    - cron: "41 7 * * *"
+    - cron: "41 8 * * *"
+    - cron: "41 9 * * *"
+    - cron: "41 10 * * *"
+    - cron: "41 11 * * *"
+    - cron: "41 12 * * *"
+    - cron: "41 13 * * *"
+    - cron: "41 14 * * *"
+    - cron: "41 15 * * *"
+    - cron: "41 16 * * *"
+    - cron: "41 17 * * *"
+    - cron: "41 18 * * *"
+    - cron: "41 19 * * *"
+    - cron: "41 20 * * *"
+    - cron: "41 21 * * *"
+    - cron: "41 22 * * *"
+    - cron: "41 23 * * *"
 
 permissions:
   contents: write
