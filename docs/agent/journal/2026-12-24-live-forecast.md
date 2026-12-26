@@ -26,3 +26,7 @@ Interactive, started by Henri. Branch `claude/project-thread-g30v1l`.
 ## Still open
 - One real run between 11:00 and 12:00 on GitHub Actions, after a retrain.
 - THE gas yearly cache (`commodities.gas_from_the`) has the same end-of-year problem as the Elia one (not changed).
+
+## Added 2026-12-26
+- One hourly cron line gave 3 starts on 25 Dec (daily-forecast and publication-times alike). `daily-forecast.yml` now has one
+  line per hour. Expected to restore most starts, from the 14-line history of publication-times; not proven until merged.
