@@ -47,7 +47,9 @@ log = logging.getLogger(__name__)
 TZ = "Europe/Brussels"
 COLUMNS = ["checked_at_local", "delivery_day", "zone", "series", "status", "n_points",
            "fingerprint", "daily_mwh"]
-SOURCES = ("entsoe", "elia", "the", "jao")
+# Order of the checks: ENTSO-E last, its 16 queries take 5 to 8 minutes (Dec 2026) and would push the
+# Elia answer of the 10:50 check to 10:58.
+SOURCES = ("elia", "the", "jao", "entsoe")
 DEFAULT_ZONES = ("BE", "FR", "NL", "DE_LU")
 UA = {"User-Agent": "energy-forecast-research/0.1"}
 

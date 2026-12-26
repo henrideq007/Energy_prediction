@@ -447,3 +447,10 @@ def test_rows_are_stamped_when_the_answer_arrives():
     assert [r["checked_at_local"][-5:] for r in rows] == ["10:50", "10:51", "10:52", "10:53"]
     late = {"get": lambda *a, **k: FakeResponse(content=THE_XML), "clock": lambda: NOW + pd.Timedelta(minutes=11)}
     assert {r["checked_at_local"][-5:] for r in pubtimes.check_the(NOW, **late)} == {"11:01"}
+
+
+def test_slow_entsoe_is_checked_last():
+    called = []
+    fake = {s: (lambda t, z, s=s: called.append(s) or []) for s in pubtimes.SOURCES}
+    pubtimes.run_checks(now=NOW, checkers=fake)
+    assert called[-1] == "entsoe" and set(called) == set(pubtimes.SOURCES)
