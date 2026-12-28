@@ -95,6 +95,9 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 3. **Features** — calendar & Belgian holidays, price lags, actuals lags, D-1 price stats, rolling means, TSO forecasts, weather, residual load forecast, CCGT short-run marginal cost (gas/0.5 + 0.37 × CO2).
 4. **Split** — chronological only. Walk-forward backtest: expanding training window, one month of test per fold, model refit each fold.
 5. **Models** — baselines first, then linear, then tree ensembles (see `models/registry.py`).
+   Every forecast then goes through `postprocess.apply_physical_limits`, the same in the backtest and live (D-37): production
+   is never negative, and `gen_solar` is 0 in the hours when the sun stays below the horizon (position of the sun computed
+   for the middle of Belgium, no data needed). `gen_total` is forecast by its own model and is not touched.
 6. **Evaluate** — MAE (primary), RMSE, sMAPE, rMAE vs weekly naive, direction accuracy (hour-to-hour price moves), peak-hour hit rate.
    The backtest also splits them by market period (`split.backtest.periods`, `backtest_period_metrics.csv`), with the
    bias and the MAE as % of the mean level; `energy-forecast periods` redoes the split from saved predictions.

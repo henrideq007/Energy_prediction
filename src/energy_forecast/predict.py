@@ -22,6 +22,7 @@ from energy_forecast.config import Config
 from energy_forecast.features import (BASELINE_ONLY_PREFIXES, baseline_frame, build_features,
                                       feature_options, source_before_delivery_day, without_gas)
 from energy_forecast.models.gas_relative import COST
+from energy_forecast.postprocess import apply_physical_limits
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
@@ -145,10 +146,9 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
     out = pd.DataFrame(index=rows.index)
     for target, b in bundles.items():
         Xt = rows.reindex(columns=b["features"])  # not strict: missing columns -> NaN (tree models cope)
-        lo = 0 if target.startswith("gen_") else None  # production cannot be negative
-        out[f"{target}_pred"] = pd.Series(b["model"].predict(Xt), index=rows.index).clip(lower=lo)
+        out[f"{target}_pred"] = apply_physical_limits(pd.Series(b["model"].predict(Xt), index=rows.index), target)
         for q, p in _range(b, Xt).items():
-            out[f"{target}_p{int(q * 100)}"] = p.clip(lower=lo)
+            out[f"{target}_p{int(q * 100)}"] = apply_physical_limits(p, target)
         if "quantiles" in b:
             out.attrs["range_calibrated"] = bool(b.get("range"))
             if not b.get("range"):
