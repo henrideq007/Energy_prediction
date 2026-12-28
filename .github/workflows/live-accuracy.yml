@@ -1,0 +1,72 @@
+# Phase 5: compare each live forecast with what really happened, and keep the record of the 30-day trial.
+#
+# Reads the forecasts published by daily-forecast.yml (release "forecasts") and never changes them. Downloads the
+# real prices and production from ENTSO-E and publishes to the release "live-accuracy":
+#   the text of the release = the current summary; live_hours.csv, live_days.csv, live_accuracy.md = the record.
+# The price of D is known on D-1 around 13:00, production only after D. The time of day does not matter and every
+# run brings the whole record up to date, so a run that GitHub drops or starts late is made up by the next one.
+# Needs: secret ENTSOE_API_KEY.
+name: Live accuracy
+
+on:
+  workflow_dispatch:
+  schedule:
+    # one line per run: GitHub drops most runs of a single line with several hours (see daily-forecast.yml)
+    - cron: "23 2 * * *"
+    - cron: "23 6 * * *"
+    - cron: "23 12 * * *"
+    - cron: "23 14 * * *"
+    - cron: "23 17 * * *"
+    - cron: "23 20 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-accuracy
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check that a live forecast exists
+        id: gate
+        run: |
+          if gh release view forecasts --json assets --jq '.assets[].name' 2>/dev/null | grep -qE '^forecast_[0-9-]{10}\.json$'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "No live forecast published yet: nothing to score."
+          fi
+      - uses: actions/checkout@v5
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-python@v6
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+      - if: steps.gate.outputs.run == 'true'
+        run: pip install -r requirements.txt
+      - name: Score
+        if: steps.gate.outputs.run == 'true'
+        env:
+          ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+        run: |
+          gh release download forecasts -D forecasts -p 'forecast_*.json' --clobber
+          # without the previous record, everything is downloaded and scored again from the forecast files
+          if gh release view live-accuracy --json assets --jq '.assets[].name' 2>/dev/null | grep -qx live_hours.csv; then
+            gh release download live-accuracy -D forecasts/live -p live_hours.csv --clobber
+          fi
+          python -m energy_forecast -v score
+      - name: Publish
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          cat forecasts/live/live_accuracy.md >> "$GITHUB_STEP_SUMMARY"
+          gh release view live-accuracy >/dev/null 2>&1 || \
+            gh release create live-accuracy --prerelease --title "Live accuracy" --notes "First run."
+          gh release upload live-accuracy forecasts/live/live_hours.csv forecasts/live/live_days.csv forecasts/live/live_accuracy.md --clobber
+          gh release edit live-accuracy --notes-file forecasts/live/live_accuracy.md

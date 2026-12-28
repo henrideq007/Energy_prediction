@@ -118,6 +118,19 @@ in the morning: a late refresh also stops the forecast. The week-ahead and lates
 from `ods031` in training; whether the two agree has not been checked. Wind and solar for D come from Elia's near-real-time
 datasets (`docs/DATA_SOURCES.md`).
 
+**Live accuracy.** `energy-forecast score` compares each issued forecast with the values ENTSO-E publishes afterwards
+(`src/energy_forecast/live_accuracy.py`; `live-accuracy.yml` runs it several times a day and publishes the release
+`live-accuracy`). Same baselines and metrics as the backtest. Rules:
+- only forecasts issued between 11:00 and 12:00 on D-1 count; days without one are listed as missed;
+- a day is scored once all its hours are published (7 days after delivery, up to 4 may stay missing for good); production only
+  after the delivery day is over. Unlike in the backtest, gaps in the real values are not interpolated;
+- production is downloaded again until 7 days after delivery, because ENTSO-E revises it;
+- the live MAE is set against the backtest of the same model: its year, best month and worst month. "In the backtest's range" means
+  no higher than the worst month, from 7 scored days on. It is a reading aid, not a statistical test.
+
+Check on past forecasts: `python scripts/replay_live_accuracy.py --predictions DIR` writes the predictions of a backtest (365 days,
+run `20261225-0853-b5c8`) as live files, scores them against `dataset.parquet` and stops unless MAE and rMAE equal the leaderboard.
+
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`
 on `dataset_clean.parquet` (in Europe/Brussels local time) and writes `reports/eda/eda_summary.md`
 plus figures in `reports/eda/`: price regimes (pre-crisis 2019 → Jun 2021, crisis Jul 2021 → Jun 2023,
