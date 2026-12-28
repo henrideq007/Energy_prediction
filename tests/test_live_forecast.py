@@ -14,6 +14,7 @@ from energy_forecast.config import Config, load_config
 from energy_forecast.data import build_dataset as bd
 from energy_forecast.data import elia
 from energy_forecast.data.synthetic import make_synthetic
+from energy_forecast.postprocess import is_dark
 from energy_forecast.predict import LiveForecastError
 from energy_forecast.train import pick_best, train_final
 
@@ -111,6 +112,13 @@ def test_on_time_run_gives_24_hours_for_the_four_targets(cfg, live):
     assert preds.shape == (24, 4) and np.isfinite(preds.to_numpy()).all()
     assert calls["live"] is True and calls["save"] is False
     assert saved(cfg) == [f"forecast_{DAY}.csv", f"forecast_{DAY}.json"]
+
+
+def test_live_solar_is_zero_at_night(live):
+    out, _ = live()
+    night = is_dark(out.index)
+    assert 0 < night.sum() < 24 and (out["gen_solar_pred"][night] == 0).all()
+    assert out["gen_solar_pred"].max() > 0 and (out["gen_total_pred"] > 0).all()
 
 
 @pytest.mark.parametrize("column", [*ELIA_11H, "load_forecast", "w_brussels_temperature_2m", "price_da_FR"])

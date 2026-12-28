@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-25 by agent (D-36 calibrated price range)_
+_Last updated: 2026-12-28 by agent (D-37 no solar production at night)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -18,6 +18,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   forest 19.27, ridge 19.75 €/MWh. The "Leaderboard" line below is the same data without D-33; production is identical.
 - **P10-P90 calibrated at every training (D-36, Proposed; active once Henri merges):** 66% → 79% of hours over the year, 67-92% by month
   (`calibration.py`, `reports/range_calibration/README.md`). Models trained before it give the raw, too narrow range.
+- **Solar at night (D-37, Proposed; active once Henri merges):** `postprocess.py` sets `gen_solar` to 0 when the sun is below the horizon,
+  in the backtest and live, without retraining. The committed leaderboard predates it: solar LightGBM 169.2 becomes 168.2 MW at the next run.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
@@ -92,4 +94,4 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-25 (interactive, started by Henri): D-36, calibrated P10-P90 range, journal `2026-12-25-range-calibration.md`.
+2026-12-28 (interactive, started by Henri): D-37, no solar production at night, journal `2026-12-28-solar-night.md`.
