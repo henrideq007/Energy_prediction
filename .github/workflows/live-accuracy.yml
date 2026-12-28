@@ -58,7 +58,9 @@ jobs:
         run: |
           gh release download forecasts -D forecasts -p 'forecast_*.json' --clobber
           # without the previous record, everything is downloaded and scored again from the forecast files
-          gh release download live-accuracy -D forecasts/live -p live_hours.csv --clobber || echo "No previous record."
+          if gh release view live-accuracy --json assets --jq '.assets[].name' 2>/dev/null | grep -qx live_hours.csv; then
+            gh release download live-accuracy -D forecasts/live -p live_hours.csv --clobber
+          fi
           python -m energy_forecast -v score
       - name: Publish
         if: steps.gate.outputs.run == 'true'

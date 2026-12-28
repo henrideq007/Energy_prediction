@@ -80,6 +80,7 @@ def test_known_error_and_baselines(cfg, truth):
     assert np.allclose(d["MAE_tso_forecast"].drop("price_da"), 1) and np.isnan(d.loc["price_da", "MAE_tso_forecast"])
     assert d.loc["price_da", "InRange"] == 1 and d.loc["price_da", "PeakHit"] == 1
     assert "1 forecast(s) issued on time" in text
+    assert "| gen_wind | 1 | **5** | +5 | 2 | 7 | 1 | 0.71 |" in text   # every baseline is shown
 
 
 def test_price_is_scored_before_delivery_and_production_after_the_day(cfg, truth):
@@ -146,6 +147,13 @@ def test_lost_record_is_rebuilt_from_the_forecast_files(cfg, truth):
         f.unlink()
     assert la.run(cfg, now, source(truth)) == first
     assert days(cfg)["delivery_day"].nunique() == 2
+
+
+def test_failed_download_of_an_old_day_is_asked_again(cfg, truth):
+    issue(cfg, truth, "2026-12-01")
+    la.run(cfg, at("2027-01-20 15:00"), source(truth[["price_da"]]))
+    la.run(cfg, at("2027-01-21 15:00"), source(truth))
+    assert len(days(cfg)) == 4
 
 
 def test_25_hour_day(cfg, truth):

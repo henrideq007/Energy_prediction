@@ -128,8 +128,8 @@ datasets (`docs/DATA_SOURCES.md`).
 - the live MAE is set against the backtest of the same model: its year, best month and worst month. "In the backtest's range" means
   no higher than the worst month, from 7 scored days on. It is a reading aid, not a statistical test.
 
-Check on past forecasts (run `20261225-0853-b5c8`, 365 days replayed as if issued live): the MAE and rMAE of the leaderboard come out
-for the four targets.
+Check on past forecasts: `python scripts/replay_live_accuracy.py --predictions DIR` writes the predictions of a backtest (365 days,
+run `20261225-0853-b5c8`) as live files, scores them against `dataset.parquet` and stops unless MAE and rMAE equal the leaderboard.
 
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`
 on `dataset_clean.parquet` (in Europe/Brussels local time) and writes `reports/eda/eda_summary.md`

@@ -94,7 +94,9 @@ def days_to_fetch(cfg: Config, hours: pd.DataFrame, old: pd.DataFrame, now: pd.T
         if not seen.empty:
             asof = pd.to_datetime(seen["actual_asof"])
             settled = len(seen) >= len(g) and seen["actual"].notna().all() and (asof > d + pd.Timedelta(days=SETTLE_DAYS)).all()
-            if settled or today > d + pd.Timedelta(days=GIVE_UP_DAYS):
+            # a target with no value at all is a failed download, not a value ENTSO-E never published
+            some = seen.groupby("target")["actual"].any().reindex(g["target"].unique(), fill_value=False).all()
+            if settled or (some and today > d + pd.Timedelta(days=GIVE_UP_DAYS)):
                 continue
         out.append(day)
     return out
@@ -220,8 +222,8 @@ def report(cfg: Config, scored: pd.DataFrame, days: pd.DataFrame, issues: pd.Dat
 
     lines += ["", "## Error since the start", "",
               "MAE = average error per hour, in €/MWh for the price and MW for production.", "",
-              "| Target | Days | MAE | Bias | Same hour last week | rMAE | Backtest MAE (best to worst month) | Backtest rMAE | In the backtest's range |",
-              "|---|---|---|---|---|---|---|---|---|"]
+              "| Target | Days | MAE | Bias | Latest known day | Same hour last week | TSO forecast (18:00) | rMAE | Backtest MAE (best to worst month) | Backtest rMAE | In the backtest's range |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for t in cfg.all_targets:
         g = scored[scored["target"] == t]
         if g.empty:
@@ -229,11 +231,15 @@ def report(cfg: Config, scored: pd.DataFrame, days: pd.DataFrame, issues: pd.Dat
         m, ref, d = score(g, cfg.tz), backtest_reference(cfg, t), 1 if t == price else 0
         verdict = "–" if ref is None else "too early" if m["n_days"] < 7 else "yes" if m["MAE"] <= ref["high"] else "**no, worse**"
         back = "–" if ref is None else f"{_num(ref['MAE'], d)} ({_num(ref['low'], d)} to {_num(ref['high'], d)})"
-        lines.append(f"| {t} | {m['n_days']} | **{_num(m['MAE'], d)}** | {m['Bias']:+,.{d}f} | {_num(m['MAE_naive_week'], d)} | {_num(m['rMAE'], 2)} "
+        lines.append(f"| {t} | {m['n_days']} | **{_num(m['MAE'], d)}** | {m['Bias']:+,.{d}f} | {_num(m['MAE_naive_day'], d)} | {_num(m['MAE_naive_week'], d)} "
+                     f"| {_num(m['MAE_tso_forecast'], d)} | {_num(m['rMAE'], 2)} "
                      f"| {back} | {_num(ref['rMAE'], 2) if ref else '–'} | {verdict} |")
-    lines += ["", "- rMAE: error divided by that of repeating the same hour last week; below 1 is better than that baseline.",
+    lines += ["", "- Latest known day, same hour last week, TSO forecast: MAE of these simple forecasts. The grid operator's (TSO) comes "
+              "out around 18:00, too late for the auction: it is an upper reference.",
+              "- rMAE: error divided by that of repeating the same hour last week; below 1 is better than that baseline.",
               "- Bias: negative = forecast too low on average.",
-              "- In the backtest's range: MAE no higher than in the worst month of the backtest, judged from 7 days on."]
+              "- In the backtest's range: MAE no higher than in the worst month of the backtest, judged from 7 days on. The backtest is that of "
+              "the normal model `train` picks today, also for days made with the fallback models."]
     p = scored[scored["target"] == price]
     if not p.empty:
         m = score(p, cfg.tz)
