@@ -63,6 +63,9 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   Open a PR as a draft until its review is done. Waiting for Henri: workflows, agent rules, `config/config.yaml`,
   `docs/DECISIONS.md`, label `hold`. Conflict or red tests: one comment on the PR, then merge main in and push.
 
+- **Live accuracy (2026-12-28):** `energy-forecast score` + `live-accuracy.yml` (Henri approved the job, 2026-12-28) compare issued
+  forecasts with ENTSO-E values → release `live-accuracy`. Never run on real live data yet: first forecast due 29 Dec.
+
 ## Open questions (Henri decides)
 - D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?
 - `daily-forecast.yml` (changed with Henri's approval, 2026-12-24): hourly request, waits for 11:11, retries at 11:26 and

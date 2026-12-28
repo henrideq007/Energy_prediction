@@ -6,6 +6,7 @@
     energy-forecast periods     split the last backtest by market period, from its saved predictions
     energy-forecast train       fit the best model per target on all history -> models/
     energy-forecast predict     live 24h forecast for tomorrow (or --date) -> forecasts/
+    energy-forecast score       compare the issued forecasts with what really happened -> forecasts/live/
     energy-forecast explain     SHAP drivers of the price -> reports/shap_price_da.png
     energy-forecast demo        full pipeline on SYNTHETIC data (no API key needed)
 """
@@ -87,6 +88,12 @@ def cmd_predict(cfg: Config, a) -> None:
     print(out.round(1).to_string())
 
 
+def cmd_score(cfg: Config, a) -> None:
+    from energy_forecast.live_accuracy import run
+
+    print(run(cfg) or "No forecast to score yet in forecasts/.")
+
+
 def cmd_explain(cfg: Config, a) -> None:
     from energy_forecast.explain import explain
 
@@ -138,6 +145,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("predict"); s.add_argument("--date", help="delivery day YYYY-MM-DD (default: tomorrow)")
     s.add_argument("--off-schedule", action="store_true",
                    help="test run outside 11:00-12:00 Brussels on D-1; saved under a separate name")
+    sub.add_parser("score")
     s = sub.add_parser("explain"); s.add_argument("--target")
 
     a = p.parse_args(argv)
@@ -148,7 +156,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     cfg = load_config(a.config)
     {"fetch": cmd_fetch, "validate": cmd_validate, "backtest": cmd_backtest, "periods": cmd_periods, "train": cmd_train,
-     "predict": cmd_predict, "explain": cmd_explain, "demo": cmd_demo}[a.cmd](cfg, a)
+     "predict": cmd_predict, "score": cmd_score, "explain": cmd_explain, "demo": cmd_demo}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":
