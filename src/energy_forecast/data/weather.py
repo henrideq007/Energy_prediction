@@ -70,15 +70,17 @@ def fetch_weather(cfg: Config, start: pd.Timestamp, end: pd.Timestamp, source: s
             e = min(hist_end, pd.Timestamp(f"{y}-12-31", tz="UTC"))
             if s > e:
                 continue
-            # Complete past years are cached (keyed on source, point and variable list)
+            # Complete years are cached (keyed on source, point and variable list). In the first days of January
+            # the archive has not reached 31 December yet: such a year is neither saved nor reused.
+            whole_year = s == pd.Timestamp(f"{y}-01-01", tz="UTC") and e == pd.Timestamp(f"{y}-12-31", tz="UTC")
             key = hashlib.md5(",".join(variables).encode()).hexdigest()[:8]
             f = cache / f"{source}_{prefix}{loc}_{y}_{key}.parquet"
-            if f.exists() and y < today.year and s == pd.Timestamp(f"{y}-01-01", tz="UTC"):
+            if f.exists() and whole_year:
                 parts.append(pd.read_parquet(f))
                 continue
             log.info("Open-Meteo %s %s %s", source, loc, y)
             d = _fetch_location(url, lat, lon, variables, {"start_date": f"{s:%Y-%m-%d}", "end_date": f"{e:%Y-%m-%d}"})
-            if y < today.year and s == pd.Timestamp(f"{y}-01-01", tz="UTC"):
+            if whole_year and d.iloc[-24:].notna().all(axis=None):  # late archive: ask again next time
                 d.to_parquet(f)
             parts.append(d)
 

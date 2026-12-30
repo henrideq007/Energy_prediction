@@ -1,0 +1,4 @@
+# Read by Streamlit Community Cloud instead of the root file: the dashboard only reads published results, it runs no model.
+streamlit>=1.69,<2
+pandas>=2.1
+requests>=2.31

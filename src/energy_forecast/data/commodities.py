@@ -176,14 +176,17 @@ def parse_the_xml(content: bytes) -> pd.Series:
 
 
 def gas_from_the(cache_dir: Path, start: pd.Timestamp, end: pd.Timestamp) -> pd.Series:
-    """Official THE daily VTP average price (EUR/MWh) per gas day, cached per year."""
+    """Official THE daily VTP average price (EUR/MWh) per gas day, cached per year.
+
+    A cached year is final only once it holds 31 December: the last download of a year may be days older.
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
-    this_year = pd.Timestamp.now().year
     parts = []
     for y in range(max(start.year, THE_START.year), end.year + 1):
         f = cache_dir / f"the_vtp_{y}.parquet"
-        if f.exists() and y < this_year:
-            parts.append(pd.read_parquet(f)["price"])
+        cached = pd.read_parquet(f)["price"] if f.exists() else pd.Series(dtype=float)
+        if not cached.empty and cached.index.max() >= pd.Timestamp(f"{y}-12-31"):
+            parts.append(cached)
             continue
         try:
             r = requests.get(THE_URL, params={"startDate": f"{y}-01-01", "endDate": f"{y}-12-31"}, headers=UA, timeout=120)
@@ -191,11 +194,14 @@ def gas_from_the(cache_dir: Path, start: pd.Timestamp, end: pd.Timestamp) -> pd.
             s = parse_the_xml(r.content)
         except Exception as exc:
             log.warning("THE gas prices %s failed: %s", y, exc)
-            if f.exists():
-                parts.append(pd.read_parquet(f)["price"])
-            continue
-        s.to_frame().to_parquet(f)
-        parts.append(s)
+            s = pd.Series(dtype=float)
+        if s.empty:
+            s = cached  # an unfinished year is better than none
+        else:
+            s = s.combine_first(cached).rename("price")  # a shorter answer must not lose known days
+            s.to_frame().to_parquet(f)
+        if not s.empty:
+            parts.append(s)
     if not parts:
         return pd.Series(dtype=float)
     return _naive_daily(pd.concat(parts))
