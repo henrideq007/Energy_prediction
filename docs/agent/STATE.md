@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-30 by agent (live results dashboard)_
+_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -71,6 +71,10 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - **Dashboard (T24, 2026-12-30):** `dashboard/` (Streamlit) shows the releases `forecasts` and `live-accuracy`; it computes no score itself.
   Own `requirements.txt`, so CI (which does not install streamlit) skips the 3 page tests: run them locally after a change. Not hosted yet: Henri's account.
 
+- **Year-end caches (2026-12-30):** a past year of THE gas or Open-Meteo weather is reused only if it reaches 31 Dec; a past JAO
+  month only if it reaches its last day (repairs `fb_BE_*` 5-30 Nov 2026). To check: after the
+  weekly runs of 3 and 10 Jan 2027, the dataset has gas and weather for every day of 27-31 Dec 2026.
+
 ## Open questions (Henri decides)
 - D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?
 - Notion: T11, T45 and T52 still Needs review although PRs #7, #8 and #6 are merged → Done?
@@ -98,4 +102,4 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-28 (interactive, started by Henri): D-37, no solar production at night, journal `2026-12-28-solar-night.md`.
+2026-12-30 (interactive, started by Henri): year-end gas and weather caches, journal `2026-12-30-year-end-caches.md`.
