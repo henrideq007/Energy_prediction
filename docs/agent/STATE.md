@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-30 by agent (year-end gas and weather caches)_
+_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -67,7 +67,9 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   `docs/DECISIONS.md`, label `hold`. Conflict or red tests: one comment on the PR, then merge main in and push.
 
 - **Live accuracy (2026-12-28):** `energy-forecast score` + `live-accuracy.yml` (Henri approved the job, 2026-12-28) compare issued
-  forecasts with ENTSO-E values → release `live-accuracy`. Never run on real live data yet: first forecast due 29 Dec.
+  forecasts with ENTSO-E values → release `live-accuracy`. First price day scored on 29 Dec (30 Dec: MAE 12.0); no production day scored yet.
+- **Dashboard (T24, 2026-12-30):** `dashboard/` (Streamlit) shows the releases `forecasts` and `live-accuracy`; it computes no score itself.
+  Own `requirements.txt`, so CI (which does not install streamlit) skips the 3 page tests: run them locally after a change. Not hosted yet: Henri's account.
 
 - **Year-end caches (2026-12-30):** a past year of THE gas or Open-Meteo weather is reused only if it reaches 31 Dec; a past JAO
   month only if it reaches its last day (repairs `fb_BE_*` 5-30 Nov 2026). To check: after the

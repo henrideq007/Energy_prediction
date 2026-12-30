@@ -23,7 +23,7 @@ Tracked in Notion (business plan, roadmap, decision log, experiments). Repo docs
 | 3 | Features & train/test split | 🟡 code ready |
 | 4 | Model comparison (walk-forward backtest) | 🟡 code ready — tested on synthetic data |
 | 5 | Live forecasting (API) | 🟡 code ready |
-| 6 | Dashboard, monitoring, write-up (LinkedIn) | ⬜ |
+| 6 | Dashboard, monitoring, write-up (LinkedIn) | 🟡 dashboard ready (`dashboard/`) |
 
 ## Quick start (Windows, VS Code)
 
@@ -56,6 +56,10 @@ python -m energy_forecast predict  # tomorrow's 24h forecast -> forecasts/ (11:0
 
 # 5. API
 uvicorn api.app:app --reload       # http://127.0.0.1:8000/docs
+
+# 6. Dashboard of the live results (reads the public GitHub releases: no API key, no model)
+pip install -r dashboard/requirements.txt
+streamlit run dashboard/app.py     # http://localhost:8501
 ```
 
 Tip: the folder is inside OneDrive — the `.venv` folder contains thousands of files. Either pause OneDrive sync while installing, or mark `.venv` as "free up space"/excluded. Data and models are git-ignored (they are regenerable).
@@ -90,6 +94,7 @@ src/energy_forecast/
   live_accuracy.py          issued forecasts against the published values (`energy-forecast score`)
   backtest.py · train.py · predict.py · explain.py · cli.py
 api/app.py                  FastAPI service (/health, /models, /forecast)
+dashboard/                  Streamlit page: each live forecast, its range, the real values and the error
 notebooks/01_eda.py         exploratory analysis
 tests/                      unit tests (run in GitHub Actions CI)
 docs/                       methodology, data sources, decision log
