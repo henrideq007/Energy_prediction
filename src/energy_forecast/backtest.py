@@ -28,7 +28,7 @@ from energy_forecast.metrics import all_metrics
 from energy_forecast.models import get_model
 from energy_forecast.periods import CSV_NAME as PERIOD_CSV
 from energy_forecast.periods import period_table
-from energy_forecast.postprocess import apply_physical_limits
+from energy_forecast.postprocess import finalise
 from energy_forecast.split import walk_forward
 
 log = logging.getLogger(__name__)
@@ -89,7 +89,9 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
             for fold in folds:
                 model = get_model(name, target, Xm.columns, random_state=cfg["random_state"])
                 model.fit(Xm.loc[fold.train_idx], y.loc[fold.train_idx])
-                p = apply_physical_limits(pd.Series(model.predict(Xm.loc[fold.test_idx]), index=fold.test_idx), target)
+                Xt = Xm.loc[fold.test_idx]
+                p = finalise(pd.Series(model.predict(Xt), index=fold.test_idx), Xt, target, name,
+                             cfg["models"].get("elia_average"))
                 p_all.append(p)
                 yt = y.loc[fold.test_idx]
                 fold_rows.append({"run_id": run_id, "target": target, "model": name, "fold": fold.name,

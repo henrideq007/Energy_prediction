@@ -98,6 +98,8 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
    Every forecast then goes through `postprocess.apply_physical_limits`, the same in the backtest and live (D-37): production
    is never negative, and `gen_solar` is 0 in the hours when the sun stays below the horizon (position of the sun computed
    for the middle of Belgium, no data needed). `gen_total` is forecast by its own model and is not touched.
+   Before that, wind and solar are averaged 50/50 with Elia's 11AM forecast (`models.elia_average`, D-38). With the observed weather of the
+   backtest this makes wind look slightly worse (207 → 216 MW); with real weather forecasts it is better (262 → 249 with ECMWF, 288 → 252 with GFS).
 6. **Evaluate** — MAE (primary), RMSE, sMAPE, rMAE vs weekly naive, direction accuracy (hour-to-hour price moves), peak-hour hit rate.
    The backtest also splits them by market period (`split.backtest.periods`, `backtest_period_metrics.csv`), with the
    bias and the MAE as % of the mean level; `energy-forecast periods` redoes the split from saved predictions.

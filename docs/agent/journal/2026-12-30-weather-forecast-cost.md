@@ -9,3 +9,8 @@ Interactive; started from Henri's request to look for improvements. Branch `clau
 - **Next:** average wind and solar with Elia's 11AM run, in a separate pull request because it changes the live forecast.
 - **Practical:** GFS averages reset every 6 hours of lead time and must be converted; 392 fits took about an hour; two seeds, because
   weekly variation is much larger than the difference between seeds.
+
+## Follow-up the same day: average with Elia (D-38, Proposed)
+
+`postprocess.finalise` averages wind and solar with Elia's 11AM forecast, then applies the physical limits; the backtest and the live job both
+call it. Weights in `config.yaml` (`models.elia_average`), `{}` switches it off. Baselines are never mixed. The committed leaderboard is not re-run.

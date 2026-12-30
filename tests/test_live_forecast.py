@@ -121,6 +121,18 @@ def test_live_solar_is_zero_at_night(live):
     assert out["gen_solar_pred"].max() > 0 and (out["gen_total_pred"] > 0).all()
 
 
+def test_live_wind_and_solar_are_averaged_with_elia_and_nothing_else_is(cfg, live, data):
+    averaged, _ = live()
+    cfg.raw["models"]["elia_average"] = {}
+    alone, _ = live()
+    for target, column in zip(("gen_wind", "gen_solar"), ELIA_11H):
+        elia = data[column].reindex(averaged.index.tz_convert("UTC")).to_numpy()
+        light = ~is_dark(averaged.index) if target == "gen_solar" else np.full(24, True)
+        np.testing.assert_allclose(averaged[f"{target}_pred"][light], ((alone[f"{target}_pred"] + elia) / 2)[light])
+    for target in ("price_da", "gen_total"):
+        np.testing.assert_allclose(averaged[f"{target}_pred"], alone[f"{target}_pred"])
+
+
 @pytest.mark.parametrize("column", [*ELIA_11H, "load_forecast", "w_brussels_temperature_2m", "price_da_FR"])
 def test_missing_input_stops_the_run(cfg, live, data, column):
     with pytest.raises(LiveForecastError, match=column):
