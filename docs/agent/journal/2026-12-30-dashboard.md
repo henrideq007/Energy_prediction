@@ -14,4 +14,4 @@ Interactive; Henri asked for it. Branch `claude/project-thread-2i2he2`.
 - **Review:** the `reviewer` found baselines averaged over other days than the model, unmarked fallback and uncalibrated days, and "nan" tiles.
   Fixed with tests, as well as a half-published record and days missed by the scoring job.
 - **Known limit:** on the 25-hour day the line chart draws both 02:00 hours at the same place; the table and the error bars show both.
-- **Not done:** hosting on Streamlit Community Cloud needs Henri's account.
+- **Hosting:** put online by Henri on Streamlit Community Cloud on 30 Dec: https://energyprediction-hpcqjfwasvj2fmlmevjcey.streamlit.app/
