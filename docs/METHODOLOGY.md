@@ -112,6 +112,8 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
 - a target has no model, or its model reads `fc_*` (published ~18:00 on D-1);
 - any model input has no value for any hour of D. Tomorrow's forecasts are checked before cleaning, so a
   hole is not interpolated. One exception: 24 h lags at the last hour of the 25-h autumn day.
+The daily job tries at 11:11, 11:26 and 11:41. A retry keeps the ENTSO-E series that are already complete (downloaded less than
+60 minutes before) and asks again for the others; weather, fuel prices and Elia are always read again.
 
 `--off-schedule` skips only the time check, for tests, and saves under `forecast_<D>_off_schedule.*`.
 The live run downloads the neighbour forecasts (D-33) and no other candidate source (D-24). Because of the rule above, a
