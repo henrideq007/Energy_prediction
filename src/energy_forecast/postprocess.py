@@ -60,13 +60,17 @@ def apply_physical_limits(forecast: pd.Series, target: str) -> pd.Series:
 def average_with_elia(forecast: pd.Series, inputs: pd.DataFrame, target: str, model: str, weights: Mapping[str, float] | None) -> pd.Series:
     """`forecast` averaged with Elia's 11AM forecast, read in the model `inputs` (D-38). `weights`: Elia's share per target.
 
-    Baselines and targets without a weight are unchanged, and so are hours for which Elia has no value.
+    Baselines and targets without a weight are unchanged, and so are hours for which Elia has no value. A day of solar at 0 throughout
+    is a gap in Elia's data (8 days between Oct 2020 and June 2023), not a forecast.
     """
     share = (weights or {}).get(target, 0)
     column = ELIA_FORECAST.get(target)
     if not share or model in BASELINES or column not in inputs:
         return forecast
     elia = inputs[column].reindex(forecast.index)
+    if target == "gen_solar":
+        day = elia.index.tz_convert("Europe/Brussels").date
+        elia = elia.where(elia.groupby(day).transform("max") > 0)
     return ((1 - share) * forecast + share * elia).where(elia.notna(), forecast)
 
 

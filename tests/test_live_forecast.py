@@ -123,12 +123,16 @@ def test_live_solar_is_zero_at_night(live):
 
 def test_live_wind_and_solar_are_averaged_with_elia_and_nothing_else_is(cfg, live, data):
     averaged, _ = live()
+    payload = json.loads((cfg.path("forecasts_dir") / f"forecast_{DAY}.json").read_text())
+    assert payload["elia_average"] == {"gen_wind": 0.5, "gen_solar": 0.5}
     cfg.raw["models"]["elia_average"] = {}
     alone, _ = live()
     for target, column in zip(("gen_wind", "gen_solar"), ELIA_11H):
         elia = data[column].reindex(averaged.index.tz_convert("UTC")).to_numpy()
         light = ~is_dark(averaged.index) if target == "gen_solar" else np.full(24, True)
         np.testing.assert_allclose(averaged[f"{target}_pred"][light], ((alone[f"{target}_pred"] + elia) / 2)[light])
+        np.testing.assert_allclose(averaged[f"{target}_own"], alone[f"{target}_pred"])
+    assert not any(c.endswith("_own") for c in alone)
     for target in ("price_da", "gen_total"):
         np.testing.assert_allclose(averaged[f"{target}_pred"], alone[f"{target}_pred"])
 

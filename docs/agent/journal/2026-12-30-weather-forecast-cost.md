@@ -14,3 +14,6 @@ Interactive; started from Henri's request to look for improvements. Branch `clau
 
 `postprocess.finalise` averages wind and solar with Elia's 11AM forecast, then applies the physical limits; the backtest and the live job both
 call it. Weights in `config.yaml` (`models.elia_average`), `{}` switches it off. Baselines are never mixed. The committed leaderboard is not re-run.
+After review: each forecast file also stores our model alone (`gen_wind_own`, `gen_solar_own`) and the weights, backtest runs record the weights, and a
+solar day at 0 throughout from Elia is treated as a gap. Still open: an "Elia 11AM alone" baseline in the leaderboard, a re-run of wind and solar after
+acceptance, and scoring the `_own` columns in the live accuracy report.

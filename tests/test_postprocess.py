@@ -93,3 +93,9 @@ def test_solar_stays_zero_at_night_after_averaging():
     out = finalise(p, pd.DataFrame({SOLAR_FC: 300.0}, index=p.index), "gen_solar", "lightgbm", W)
     dark = is_dark(p.index)
     assert (out[dark] == 0).all() and (out[~dark] == 200).all()
+
+
+def test_a_solar_day_at_zero_from_elia_is_a_gap_not_a_forecast():
+    p = pd.Series(100.0, index=local_day("2026-06-21"))
+    out = finalise(p, pd.DataFrame({SOLAR_FC: 0.0}, index=p.index), "gen_solar", "lightgbm", W)
+    assert out.max() == 100
