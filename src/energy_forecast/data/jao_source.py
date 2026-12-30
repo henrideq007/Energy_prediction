@@ -43,8 +43,11 @@ def fetch_jao(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFra
     parts = []
     for month in pd.period_range(first, last, freq="M"):
         f = cache / f"minmax_np_{zone}_{month}.parquet"
-        if f.exists() and month < this_month:
-            parts.append(pd.read_parquet(f))
+        cached = pd.read_parquet(f) if f.exists() else pd.DataFrame()
+        # a past month is final only once it holds its last day: the last download may be days older
+        if month < this_month and not cached.empty and \
+                cached.index.max().tz_convert("Europe/Brussels").date() >= month.end_time.date():
+            parts.append(cached)
             continue
         rows = []
         for day in pd.date_range(max(first, month.start_time), min(last, month.end_time.normalize()), freq="D"):
@@ -62,9 +65,12 @@ def fetch_jao(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFra
             time.sleep(jcfg.get("request_sleep_s", 0.2))
         log.info("JAO %s: %s days", month, len(rows))
         if rows:
-            m = pd.concat(rows)
+            m = pd.concat([cached, *rows])  # days that fail now keep their known values
+            m = m[~m.index.duplicated(keep="last")].sort_index()
             m.to_parquet(f)
             parts.append(m)
+        elif not cached.empty:
+            parts.append(cached)
     if not parts:
         return pd.DataFrame()
     out = pd.concat(parts)
