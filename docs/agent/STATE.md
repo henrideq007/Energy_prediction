@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches; winter solar bias tested)_
+_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches; winter solar bias tested; cost of weather forecast errors)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -21,7 +21,10 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - **Solar at night (D-37, Proposed; active once Henri merges):** `postprocess.py` sets `gen_solar` to 0 when the sun is below the horizon,
   in the backtest and live, without retraining. The committed leaderboard predates it: solar LightGBM 169.2 becomes 168.2 MW at the next run.
 - **Winter solar (2026-12-30, `reports/solar_models/README.md`):** no lasting bias (-23, +4, -30, -27 MW over four winters, the last to 26 Dec), five corrections tested,
-  none adopted. Not testable offline: a bias from live weather forecasts (the backtest uses observed weather) → watch the live scores.
+  none adopted. A bias from live weather forecasts: see the next line.
+- **Weather forecast errors (2026-12-30, `reports/weather_forecast_cost/README.md`):** the backtest uses observed weather. With archived ECMWF / GFS
+  forecasts: price +0.4 / +2.3%, wind +27 / +39% (207 → 262 / 288 MW; Elia's 11AM run alone 255), solar +7 / +12%, total +1.5 / +2%. Wind and solar
+  leaderboards are optimistic. Best fix tested: average wind and solar 50/50 with Elia's 11AM run (needs Henri's decision).
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.

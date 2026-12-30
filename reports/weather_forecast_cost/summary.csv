@@ -1,0 +1,119 @@
+target,model,period,variant,hours,MAE,bias,cost,cost_low,cost_high,cost_pct,vs_elia,vs_elia_low,vs_elia_high
+price_da,xgboost_gas_ratio,backtest year (Nov 2025 - Oct 2026),"trained on observed, given observed",8760,16.496,-2.738,0.0,0.0,0.0,0.0,,,
+price_da,xgboost_gas_ratio,backtest year (Nov 2025 - Oct 2026),"trained on observed, given ecmwf",8760,16.554,-2.835,0.058,-0.027,0.14,0.353,,,
+price_da,xgboost_gas_ratio,backtest year (Nov 2025 - Oct 2026),"trained on observed, given gfs",8760,16.876,-4.996,0.381,0.149,0.626,2.308,,,
+price_da,xgboost_gas_ratio,backtest year (Nov 2025 - Oct 2026),"trained on ecmwf, given ecmwf",8760,16.432,-2.862,-0.064,-0.226,0.095,-0.385,,,
+price_da,xgboost_gas_ratio,backtest year (Nov 2025 - Oct 2026),"trained on gfs, given gfs",8760,16.444,-2.575,-0.052,-0.235,0.133,-0.315,,,
+price_da,xgboost_gas_ratio,backtest year (Nov 2025 - Oct 2026),"trained on none, given none",8760,17.145,-3.345,0.649,0.385,0.947,3.936,,,
+price_da,xgboost_gas_ratio,Nov - Dec 2026,"trained on observed, given observed",1320,24.901,-2.964,0.0,0.0,0.0,0.0,,,
+price_da,xgboost_gas_ratio,Nov - Dec 2026,"trained on observed, given ecmwf",1320,24.834,-3.129,-0.067,-0.32,0.206,-0.269,,,
+price_da,xgboost_gas_ratio,Nov - Dec 2026,"trained on observed, given gfs",1320,24.901,-5.95,0.0,-0.793,0.782,0.001,,,
+price_da,xgboost_gas_ratio,Nov - Dec 2026,"trained on ecmwf, given ecmwf",1320,24.809,-3.041,-0.092,-1.118,1.004,-0.369,,,
+price_da,xgboost_gas_ratio,Nov - Dec 2026,"trained on gfs, given gfs",1320,24.44,-2.735,-0.462,-1.347,0.617,-1.853,,,
+price_da,xgboost_gas_ratio,Nov - Dec 2026,"trained on none, given none",1320,25.031,-2.161,0.13,-0.791,1.186,0.521,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given observed",7104,20.011,-3.382,0.0,0.0,0.0,0.0,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given ecmwf",7104,20.062,-3.483,0.051,-0.051,0.155,0.257,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given gfs",7104,20.364,-5.894,0.353,0.049,0.664,1.765,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given icon",7104,20.001,-3.322,-0.009,-0.079,0.072,-0.046,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on ecmwf, given ecmwf",7104,19.91,-3.575,-0.101,-0.326,0.123,-0.505,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on gfs, given gfs",7104,19.901,-3.163,-0.11,-0.361,0.154,-0.55,,,
+price_da,xgboost_gas_ratio,ICON-EU period (11 Feb - 4 Dec 2026),"trained on none, given none",7104,20.544,-3.915,0.533,0.203,0.904,2.665,,,
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given observed",8760,207.095,-3.532,0.0,0.0,0.0,0.0,-48.008,-60.059,-36.482
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given observed, averaged with Elia",8760,216.31,8.137,9.214,2.122,16.115,4.449,-38.794,-45.229,-32.936
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),Elia 11:00 forecast alone,8760,255.104,19.805,48.008,36.482,60.059,23.182,0.0,0.0,0.0
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given ecmwf",8760,262.438,-5.262,55.343,45.669,66.267,26.723,7.334,-1.875,16.61
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given ecmwf, averaged with Elia",8760,248.651,7.271,41.555,31.692,52.371,20.066,-6.453,-10.612,-2.341
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given gfs",8760,287.813,83.427,80.717,69.202,92.945,38.976,32.709,20.281,45.131
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given gfs, averaged with Elia",8760,251.521,51.616,44.426,34.542,55.419,21.452,-3.583,-10.216,3.17
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on ecmwf, given ecmwf",8760,258.937,22.976,51.842,43.456,61.012,25.033,3.833,-3.985,11.559
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on ecmwf, given ecmwf, averaged with Elia",8760,248.967,21.39,41.872,31.4,52.32,20.219,-6.137,-10.104,-2.587
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on gfs, given gfs",8760,256.981,18.827,49.885,41.48,59.063,24.088,1.877,-6.253,9.28
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on gfs, given gfs, averaged with Elia",8760,247.126,19.316,40.031,29.832,50.842,19.33,-7.978,-11.887,-4.125
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on none, given none",8760,259.441,25.63,52.346,43.476,61.299,25.276,4.337,-3.293,11.685
+gen_wind,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on none, given none, averaged with Elia",8760,249.104,22.717,42.009,31.762,52.315,20.285,-6.0,-9.89,-2.363
+gen_wind,lightgbm,Nov - Dec 2026,"trained on observed, given observed",1344,181.973,-6.298,0.0,0.0,0.0,0.0,-37.606,-51.125,-25.314
+gen_wind,lightgbm,Nov - Dec 2026,"trained on observed, given observed, averaged with Elia",1344,188.818,8.087,6.846,0.933,12.576,3.762,-30.76,-40.022,-22.429
+gen_wind,lightgbm,Nov - Dec 2026,Elia 11:00 forecast alone,1344,219.579,22.472,37.606,25.314,51.125,20.666,0.0,0.0,0.0
+gen_wind,lightgbm,Nov - Dec 2026,"trained on observed, given ecmwf",1344,254.66,-6.636,72.688,42.055,111.56,39.944,35.082,14.329,61.356
+gen_wind,lightgbm,Nov - Dec 2026,"trained on observed, given ecmwf, averaged with Elia",1344,228.438,7.918,46.466,26.486,69.751,25.534,8.86,-0.951,19.984
+gen_wind,lightgbm,Nov - Dec 2026,"trained on observed, given gfs",1344,297.862,119.421,115.889,77.951,167.946,63.685,78.283,44.169,120.379
+gen_wind,lightgbm,Nov - Dec 2026,"trained on observed, given gfs, averaged with Elia",1344,240.293,70.946,58.32,37.0,88.481,32.049,20.714,5.094,39.945
+gen_wind,lightgbm,Nov - Dec 2026,"trained on ecmwf, given ecmwf",1344,248.36,13.552,66.387,38.642,98.757,36.482,28.781,8.377,51.526
+gen_wind,lightgbm,Nov - Dec 2026,"trained on ecmwf, given ecmwf, averaged with Elia",1344,229.028,18.012,47.055,28.892,68.486,25.858,9.449,0.185,19.506
+gen_wind,lightgbm,Nov - Dec 2026,"trained on gfs, given gfs",1344,245.956,10.566,63.983,41.534,94.65,35.161,26.377,10.264,46.629
+gen_wind,lightgbm,Nov - Dec 2026,"trained on gfs, given gfs, averaged with Elia",1344,228.058,16.519,46.086,30.435,66.192,25.326,8.48,1.611,17.168
+gen_wind,lightgbm,Nov - Dec 2026,"trained on none, given none",1344,244.189,6.589,62.216,35.64,91.892,34.19,24.61,7.357,45.243
+gen_wind,lightgbm,Nov - Dec 2026,"trained on none, given none, averaged with Elia",1344,227.776,14.531,45.803,27.708,65.552,25.17,8.197,0.179,17.708
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given observed",7128,181.982,-17.962,0.0,0.0,0.0,0.0,-40.046,-47.971,-32.735
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given observed, averaged with Elia",7128,189.486,-4.916,7.504,3.369,11.962,4.123,-32.542,-36.85,-28.607
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),Elia 11:00 forecast alone,7128,222.028,8.129,40.046,32.735,47.971,22.006,0.0,0.0,0.0
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given ecmwf",7128,233.203,-15.569,51.221,41.41,61.739,28.146,11.175,2.801,19.746
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given ecmwf, averaged with Elia",7128,219.26,-3.72,37.278,29.651,45.63,20.484,-2.768,-6.757,1.282
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given gfs",7128,265.491,77.982,83.51,70.372,98.166,45.889,43.463,28.816,57.547
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given gfs, averaged with Elia",7128,225.241,43.056,43.26,34.548,52.457,23.771,3.214,-3.739,10.271
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on ecmwf, given ecmwf",7128,233.222,9.768,51.241,42.898,60.289,28.157,11.194,4.946,17.459
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on ecmwf, given ecmwf, averaged with Elia",7128,221.441,8.949,39.46,32.064,47.593,21.683,-0.586,-3.665,2.522
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on gfs, given gfs",7128,231.202,3.916,49.22,40.995,58.063,27.047,9.174,2.712,15.455
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on gfs, given gfs, averaged with Elia",7128,219.681,6.023,37.699,30.289,45.581,20.716,-2.347,-5.9,1.03
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on none, given none",7128,232.064,7.291,50.083,41.777,58.669,27.521,10.036,4.603,15.087
+gen_wind,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on none, given none, averaged with Elia",7128,220.968,7.71,38.987,31.408,46.792,21.423,-1.06,-3.94,1.674
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given observed",8760,168.46,-19.146,0.0,0.0,0.0,0.0,-6.349,-14.673,3.244
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given observed, averaged with Elia",8760,165.577,-12.616,-2.883,-7.89,1.436,-1.711,-9.232,-13.893,-4.063
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),Elia 11:00 forecast alone,8760,174.809,-6.087,6.349,-3.244,14.673,3.769,0.0,0.0,0.0
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given ecmwf",8760,180.84,-9.961,12.38,8.744,16.206,7.349,6.031,-2.345,15.425
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given ecmwf, averaged with Elia",8760,172.311,-8.024,3.851,-1.868,8.877,2.286,-2.498,-7.204,2.55
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given gfs",8760,189.087,-41.651,20.627,15.196,25.758,12.244,14.278,5.24,23.957
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on observed, given gfs, averaged with Elia",8760,173.822,-23.869,5.362,-0.608,10.96,3.183,-0.987,-6.344,4.575
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on ecmwf, given ecmwf",8760,184.236,-17.863,15.776,11.567,20.263,9.365,9.427,1.994,17.849
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on ecmwf, given ecmwf, averaged with Elia",8760,173.988,-11.975,5.528,-0.76,11.261,3.282,-0.821,-4.987,3.69
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on gfs, given gfs",8760,185.711,-24.54,17.251,12.545,22.294,10.241,10.902,3.67,19.275
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on gfs, given gfs, averaged with Elia",8760,174.791,-15.314,6.331,-0.153,12.262,3.758,-0.018,-4.148,4.481
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on none, given none",8760,189.262,-18.473,20.802,15.874,25.644,12.348,14.453,6.867,23.355
+gen_solar,lightgbm,backtest year (Nov 2025 - Oct 2026),"trained on none, given none, averaged with Elia",8760,176.665,-12.28,8.205,1.762,14.116,4.87,1.856,-2.315,6.643
+gen_solar,lightgbm,Nov - Dec 2026,"trained on observed, given observed",1344,120.182,-25.45,0.0,0.0,0.0,0.0,-5.849,-17.754,4.709
+gen_solar,lightgbm,Nov - Dec 2026,"trained on observed, given observed, averaged with Elia",1344,120.37,-23.583,0.188,-5.18,6.018,0.157,-5.661,-11.877,-0.397
+gen_solar,lightgbm,Nov - Dec 2026,Elia 11:00 forecast alone,1344,126.031,-21.715,5.849,-4.709,17.754,4.867,0.0,0.0,0.0
+gen_solar,lightgbm,Nov - Dec 2026,"trained on observed, given ecmwf",1344,126.385,-20.513,6.203,-0.163,12.786,5.161,0.354,-9.274,10.02
+gen_solar,lightgbm,Nov - Dec 2026,"trained on observed, given ecmwf, averaged with Elia",1344,123.129,-21.114,2.947,-3.803,10.789,2.452,-2.902,-7.982,2.082
+gen_solar,lightgbm,Nov - Dec 2026,"trained on observed, given gfs",1344,136.055,-22.882,15.873,8.074,24.816,13.208,10.024,-1.156,22.106
+gen_solar,lightgbm,Nov - Dec 2026,"trained on observed, given gfs, averaged with Elia",1344,126.817,-22.299,6.635,-0.988,14.824,5.521,0.786,-6.21,7.149
+gen_solar,lightgbm,Nov - Dec 2026,"trained on ecmwf, given ecmwf",1344,132.102,-24.207,11.92,5.153,18.461,9.918,6.071,-5.923,18.256
+gen_solar,lightgbm,Nov - Dec 2026,"trained on ecmwf, given ecmwf, averaged with Elia",1344,126.582,-22.961,6.4,-0.145,13.701,5.326,0.551,-5.18,6.336
+gen_solar,lightgbm,Nov - Dec 2026,"trained on gfs, given gfs",1344,132.854,-25.331,12.672,4.925,19.29,10.544,6.823,-6.338,19.818
+gen_solar,lightgbm,Nov - Dec 2026,"trained on gfs, given gfs, averaged with Elia",1344,127.193,-23.523,7.011,0.456,14.187,5.834,1.162,-4.865,7.145
+gen_solar,lightgbm,Nov - Dec 2026,"trained on none, given none",1344,135.469,-33.693,15.287,7.47,22.081,12.72,9.438,-3.744,22.397
+gen_solar,lightgbm,Nov - Dec 2026,"trained on none, given none, averaged with Elia",1344,128.633,-27.704,8.451,1.709,15.532,7.032,2.602,-3.564,8.696
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given observed",7128,190.688,-18.958,0.0,0.0,0.0,0.0,-7.513,-17.31,3.788
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given observed, averaged with Elia",7128,187.716,-12.421,-2.973,-8.605,1.898,-1.559,-10.486,-16.018,-4.382
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),Elia 11:00 forecast alone,7128,198.201,-5.884,7.513,-3.788,17.31,3.94,0.0,0.0,0.0
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given ecmwf",7128,203.208,-9.351,12.52,8.06,17.148,6.566,5.007,-5.603,15.33
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given ecmwf, averaged with Elia",7128,194.629,-7.618,3.941,-2.605,9.76,2.067,-3.572,-9.305,2.125
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given gfs",7128,213.398,-45.476,22.71,16.996,28.388,11.91,15.197,4.227,25.918
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given gfs, averaged with Elia",7128,196.618,-25.68,5.929,-0.89,12.024,3.109,-1.584,-8.232,4.619
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given icon",7128,213.633,-46.5,22.945,16.557,29.695,12.033,15.431,3.788,27.138
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given icon, averaged with Elia",7128,198.929,-26.192,8.24,1.297,14.511,4.321,0.727,-5.761,7.046
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on ecmwf, given ecmwf",7128,208.041,-17.32,17.352,12.287,22.468,9.1,9.839,0.566,19.299
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on ecmwf, given ecmwf, averaged with Elia",7128,196.855,-11.602,6.167,-1.051,12.683,3.234,-1.346,-6.591,3.933
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on gfs, given gfs",7128,210.418,-23.062,19.729,14.587,25.168,10.346,12.216,2.785,21.949
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on gfs, given gfs, averaged with Elia",7128,198.155,-14.473,7.467,-0.116,14.296,3.916,-0.047,-5.428,5.107
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on none, given none",7128,214.875,-17.033,24.186,18.848,29.497,12.684,16.673,7.325,26.648
+gen_solar,lightgbm,ICON-EU period (11 Feb - 4 Dec 2026),"trained on none, given none, averaged with Elia",7128,200.551,-11.459,9.862,2.544,16.512,5.172,2.349,-2.883,7.781
+gen_total,ridge,backtest year (Nov 2025 - Oct 2026),"trained on observed, given observed",8760,711.001,-22.86,0.0,0.0,0.0,0.0,,,
+gen_total,ridge,backtest year (Nov 2025 - Oct 2026),"trained on observed, given ecmwf",8760,721.358,-10.815,10.356,6.805,13.907,1.457,,,
+gen_total,ridge,backtest year (Nov 2025 - Oct 2026),"trained on observed, given gfs",8760,725.402,-2.115,14.401,8.595,20.101,2.025,,,
+gen_total,ridge,backtest year (Nov 2025 - Oct 2026),"trained on ecmwf, given ecmwf",8760,721.941,-9.622,10.939,6.682,15.159,1.539,,,
+gen_total,ridge,backtest year (Nov 2025 - Oct 2026),"trained on gfs, given gfs",8760,724.155,-1.669,13.153,7.421,18.958,1.85,,,
+gen_total,ridge,backtest year (Nov 2025 - Oct 2026),"trained on none, given none",8760,723.364,15.846,12.363,-0.22,24.839,1.739,,,
+gen_total,ridge,Nov - Dec 2026,"trained on observed, given observed",1344,966.86,-257.359,0.0,0.0,0.0,0.0,,,
+gen_total,ridge,Nov - Dec 2026,"trained on observed, given ecmwf",1344,975.54,-257.456,8.68,-2.432,17.947,0.898,,,
+gen_total,ridge,Nov - Dec 2026,"trained on observed, given gfs",1344,971.513,-230.514,4.653,-9.061,15.527,0.481,,,
+gen_total,ridge,Nov - Dec 2026,"trained on ecmwf, given ecmwf",1344,987.872,-257.618,21.011,8.43,33.912,2.173,,,
+gen_total,ridge,Nov - Dec 2026,"trained on gfs, given gfs",1344,990.051,-250.704,23.191,-3.247,52.68,2.399,,,
+gen_total,ridge,Nov - Dec 2026,"trained on none, given none",1344,1026.416,-280.823,59.555,12.086,125.178,6.16,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given observed",7128,751.652,-46.195,0.0,0.0,0.0,0.0,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given ecmwf",7128,762.528,-33.371,10.876,6.523,15.345,1.447,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given gfs",7128,764.262,-23.923,12.61,5.93,19.482,1.678,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on observed, given icon",7128,757.796,-68.363,6.144,1.649,10.702,0.817,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on ecmwf, given ecmwf",7128,761.902,-34.993,10.25,5.022,15.739,1.364,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on gfs, given gfs",7128,763.99,-26.336,12.338,4.421,20.388,1.642,,,
+gen_total,ridge,ICON-EU period (11 Feb - 4 Dec 2026),"trained on none, given none",7128,759.461,-6.914,7.809,-7.744,26.877,1.039,,,

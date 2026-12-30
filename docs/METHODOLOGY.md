@@ -149,7 +149,10 @@ mentions remain baseline-only (D-16/D-29), and any driver it suggests still need
 
 ## 4. Known limitations / honesty notes
 
-- **Weather in backtests**: the ERA5 archive is *observed* weather, better than any real forecast → backtest slightly optimistic. Switch `weather.source: historical_forecast` (archived forecasts, ~2022+) for a realistic run.
+- **Weather in backtests**: the ERA5 archive is *observed* weather, while the live job reads a forecast. Measured with archived forecasts (ECMWF and
+  GFS, Nov 2025 - Oct 2026): MAE +0 to 2% for the price, +1 to 2% for total production, +7 to 12% for solar, **+27 to 39% for wind** (207 → 262-288 MW, so
+  no longer better than Elia's 11:00 forecast, 255). Read the wind and solar leaderboard as optimistic, and expect live scores above it.
+  `reports/weather_forecast_cost/README.md`.
 - **Regime changes**: the 2021-2023 energy crisis and the Belgian nuclear phase-down (several reactors closed 2022-2025; Doel 4 & Tihange 3 extended) change price dynamics. Consider training from 2023+ or adding regime features.
 - **15-min MTU**: since Oct 2025, intra-hour price shape is lost by hourly averaging. Possible extension: predict 96 quarter-hours.
 - **EUA carbon**: no free API → manual CSV for now.
