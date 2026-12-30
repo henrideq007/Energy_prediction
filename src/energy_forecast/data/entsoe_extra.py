@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import time
+from functools import partial
 
 import numpy as np
 import pandas as pd
@@ -32,18 +33,20 @@ TZ = "Europe/Brussels"
 
 # --------------------------------------------------------------------------- neighbours
 def _neighbour_fundamentals(cfg: Config, client, start, end, forecasts_only: bool = False) -> pd.DataFrame:
-    """DP-029, DP-030, DP-032..DP-036 (+ actual load and FR nuclear generation for lags, unless `forecasts_only`)."""
+    """DP-029, DP-030, DP-032..DP-036 (+ actual load and FR nuclear generation for lags, unless `forecasts_only`,
+    the live forecast, which keeps the downloads of the previous try)."""
+    fetch = partial(_cached_fetch, live=forecasts_only)
     frames = []
     for nb in cfg["entsoe_extra"]["neighbour_zones"]:
         p = f"nb_{nb}_"
-        lf = _cached_fetch(cfg, f"loadfc_{nb}", lambda s, e, nb=nb: client.query_load_forecast(nb, start=s, end=e), start, end)
+        lf = fetch(cfg, f"loadfc_{nb}", lambda s, e, nb=nb: client.query_load_forecast(nb, start=s, end=e), start, end)
         if not lf.empty:
             frames.append(lf.iloc[:, [0]].set_axis([p + "load_fc"], axis=1))
         if not forecasts_only:
-            la = _cached_fetch(cfg, f"load_{nb}", lambda s, e, nb=nb: client.query_load(nb, start=s, end=e), start, end)
+            la = fetch(cfg, f"load_{nb}", lambda s, e, nb=nb: client.query_load(nb, start=s, end=e), start, end)
             if not la.empty:
                 frames.append(la.iloc[:, [0]].set_axis([p + "load_actual"], axis=1))
-        ws = _cached_fetch(cfg, f"wsfc_{nb}", lambda s, e, nb=nb: client.query_wind_and_solar_forecast(nb, start=s, end=e), start, end)
+        ws = fetch(cfg, f"wsfc_{nb}", lambda s, e, nb=nb: client.query_wind_and_solar_forecast(nb, start=s, end=e), start, end)
         if not ws.empty:
             out = pd.DataFrame(index=ws.index)
             if "solar" in ws:
@@ -52,12 +55,12 @@ def _neighbour_fundamentals(cfg: Config, client, start, end, forecasts_only: boo
             if wind:
                 out[p + "fc_wind"] = ws[wind].sum(axis=1, min_count=1)
             frames.append(out)
-        gf = _cached_fetch(cfg, f"genfc_{nb}", lambda s, e, nb=nb: client.query_generation_forecast(nb, start=s, end=e), start, end)
+        gf = fetch(cfg, f"genfc_{nb}", lambda s, e, nb=nb: client.query_generation_forecast(nb, start=s, end=e), start, end)
         if not gf.empty:
             frames.append(gf.iloc[:, [0]].set_axis([p + "fc_gen_total"], axis=1))
     # FR actual nuclear generation (proxy for FR nuclear availability, DP-031; lag-only use)
     if "FR" in cfg["entsoe_extra"]["neighbour_zones"] and not forecasts_only:
-        g = _cached_fetch(cfg, "gennuc_FR", lambda s, e: client.query_generation("FR", start=s, end=e, psr_type="B14"), start, end)
+        g = fetch(cfg, "gennuc_FR", lambda s, e: client.query_generation("FR", start=s, end=e, psr_type="B14"), start, end)
         if not g.empty:
             frames.append(g.iloc[:, [0]].set_axis(["nb_FR_gen_nuclear"], axis=1))
     return pd.concat(frames, axis=1) if frames else pd.DataFrame()

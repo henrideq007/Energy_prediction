@@ -15,7 +15,8 @@ def build_dataset(cfg: Config, start: pd.Timestamp | None = None, end: pd.Timest
                   weather_source: str | None = None, save: bool = True, live: bool = False) -> pd.DataFrame:
     """`live`: short window for the daily forecast. Skips the candidate sources no model uses (each is
     a slow extra point of failure before noon), keeps the neighbour forecasts if adopted (D-33) and adds the
-    Elia near-real-time data."""
+    Elia near-real-time data. Elia stays last: tomorrow's solar can appear as late as 11:20 (Dec 2026), and a
+    retry then costs seconds, because the slow ENTSO-E downloads are kept between tries."""
     from energy_forecast.data.commodities import fetch_commodities
     from energy_forecast.data.elia import fetch_elia
     from energy_forecast.data.entsoe_extra import fetch_entsoe_extra, fetch_neighbour_forecasts
@@ -26,7 +27,7 @@ def build_dataset(cfg: Config, start: pd.Timestamp | None = None, end: pd.Timest
     start = start or cfg.start
     end = end or cfg.end + pd.Timedelta(days=2)
 
-    grid = fetch_entsoe(cfg, start, end)
+    grid = fetch_entsoe(cfg, start, end, live=live)
     log.info("ENTSO-E: %s rows, %s cols", *grid.shape)
     weather = fetch_weather(cfg, start, end, source=weather_source)
     log.info("Weather: %s rows, %s cols", *weather.shape)

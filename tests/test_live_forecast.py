@@ -247,7 +247,7 @@ def test_failed_download_is_a_clear_refusal_without_the_url(cfg, live):
 def test_empty_entsoe_price_is_named(cfg, monkeypatch):
     from energy_forecast.data import entsoe_source
     monkeypatch.setattr(entsoe_source, "_client", lambda: None)
-    monkeypatch.setattr(entsoe_source, "_cached_fetch", lambda *a: pd.DataFrame())
+    monkeypatch.setattr(entsoe_source, "_cached_fetch", lambda *a, **k: pd.DataFrame())
     with pytest.raises(RuntimeError, match="no day-ahead price for BE"):
         entsoe_source.fetch_entsoe(cfg, pd.Timestamp("2026-12-01", tz="UTC"), pd.Timestamp("2026-12-02", tz="UTC"))
 
@@ -377,7 +377,7 @@ def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch, adopted):
     start, end = pd.Timestamp("2026-12-20", tz="UTC"), pd.Timestamp("2026-12-22", tz="UTC")
     idx = pd.date_range(start, end, freq="1h", tz="UTC", inclusive="left")
     one = lambda c: pd.DataFrame({c: 1.0}, index=idx)  # noqa: E731
-    monkeypatch.setattr(entsoe_source, "fetch_entsoe", lambda *a: one("price_da"))
+    monkeypatch.setattr(entsoe_source, "fetch_entsoe", lambda *a, live: one("price_da") if live else pytest.fail("not live"))
     monkeypatch.setattr(weather, "fetch_weather", lambda *a, **k: one("w_x"))
     monkeypatch.setattr(commodities, "fetch_commodities", lambda *a: one("ttf_gas"))
     monkeypatch.setattr(elia, "fetch_elia", lambda *a, live=False: one("elia_live" if live else "elia"))
@@ -386,7 +386,7 @@ def test_live_dataset_skips_the_candidate_sources(cfg, monkeypatch, adopted):
     # the neighbour forecasts are downloaded only once a model uses them (D-33), without the neighbour actuals
     queried = []
     monkeypatch.setattr(entsoe_extra, "_client", lambda: None)
-    monkeypatch.setattr(entsoe_extra, "_cached_fetch", lambda c, name, *a: queried.append(name) or one("x"))
+    monkeypatch.setattr(entsoe_extra, "_cached_fetch", lambda c, name, *a, live: queried.append(name) or one("x"))
     out = list(bd.build_dataset(cfg, start, end, save=False, live=True))
     assert [c for c in out if not c.startswith("nb_")] == ["price_da", "w_x", "ttf_gas", "elia_live"]
     assert {q.split("_")[0] for q in queried} == ({"loadfc", "wsfc", "genfc"} if adopted else set())
