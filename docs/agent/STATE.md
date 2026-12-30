@@ -69,7 +69,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 - **Live accuracy (2026-12-28):** `energy-forecast score` + `live-accuracy.yml` (Henri approved the job, 2026-12-28) compare issued
   forecasts with ENTSO-E values → release `live-accuracy`. First price day scored on 29 Dec (30 Dec: MAE 12.0); no production day scored yet.
 - **Dashboard (T24, 2026-12-30):** `dashboard/` (Streamlit) shows the releases `forecasts` and `live-accuracy`; it computes no score itself.
-  Own `requirements.txt`, so CI (which does not install streamlit) skips the 2 page tests: run them locally after a change. Not hosted yet: Henri's account.
+  Own `requirements.txt`, so CI (which does not install streamlit) skips the 3 page tests: run them locally after a change. Not hosted yet: Henri's account.
 
 ## Open questions (Henri decides)
 - D-32: live solar = LightGBM, total = ridge instead of `tso_forecast`?

@@ -24,12 +24,22 @@ def fetch(path: str) -> str | None:
     return ld.fetch(path)
 
 
+def fetch_forecast(day: str) -> dict | None:
+    text = fetch(f"forecasts/forecast_{day}.json")
+    return json.loads(text) if text else None
+
+
 def load() -> tuple[pd.DataFrame, pd.DataFrame, str | None]:
-    hours = ld.parse_hours(fetch("live-accuracy/live_hours.csv"))
+    published = [fetch(f"live-accuracy/{f}") for f in ("live_hours.csv", "live_days.csv", "live_accuracy.md")]
+    try:
+        ld.check_complete(*published)
+    except RuntimeError:
+        fetch.clear()   # do not keep the gap for ten minutes
+        raise
+    hours = ld.parse_hours(published[0])
     today = pd.Timestamp.now(tz=ld.TZ).date()
-    files = [fetch(f"forecasts/forecast_{d}.json") for d in ld.days_to_look_up(hours, today)]
-    return (ld.add_forecasts(hours, [json.loads(f) for f in files if f]), ld.parse_days(fetch("live-accuracy/live_days.csv")),
-            fetch("live-accuracy/live_accuracy.md"))
+    new = [fetch_forecast(d) for d in ld.days_to_look_up(hours, today)]
+    return ld.add_forecasts(hours, [p for p in new if p]), ld.parse_days(published[1]), published[2]
 
 
 # --------------------------------------------------------------------------- charts
@@ -94,10 +104,12 @@ def show_day(hours: pd.DataFrame, days: pd.DataFrame, day: str, target: str, uni
     if view.empty:
         st.info(f"No {ld.TARGETS[target].lower()} forecast for this day.")
         return
+    for note in ld.forecast_notes(fetch_forecast(day), target):
+        st.warning(note)
     cols = st.columns(4)
     if score is not None:
-        cols[0].metric("Average error", f"{score['MAE']:,.{digits}f} {unit}", border=True)
-        cols[1].metric("Too high (+) or too low (−)", f"{score['Bias']:+,.{digits}f} {unit}", border=True)
+        cols[0].metric("Average error", ld.number(score["MAE"], digits, unit), border=True)
+        cols[1].metric("Too high (+) or too low (−)", ld.number(score["Bias"], digits, unit, "+"), border=True)
     else:
         cols[0].metric("Average error", "Not scored", border=True,
                        help="A day is scored once all its real values are published, and only if the forecast came out between 11:00 and 12:00.")
@@ -131,17 +143,26 @@ def show_record(days: pd.DataFrame, target: str, unit: str, digits: int) -> None
     if not m["n_days"]:
         st.info(f"No day scored yet for {ld.TARGETS[target].lower()}.")
         return
+    st.caption(f"Errors in {unit}, average per hour")
     reference = ld.backtest_mae(pd.read_csv(ROOT / "reports" / "leaderboard.csv"), target)
-    cols = st.columns(4)
-    cols[0].metric(f"Average error, {m['n_days']} day{'s' if m['n_days'] > 1 else ''}", f"{m['MAE']:,.{digits}f} {unit}", border=True)
-    cols[1].metric("Backtest, one year", f"{reference:,.{digits}f} {unit}", border=True)
-    cols[2].metric("Repeating the latest known day", f"{m['MAE_naive_day']:,.{digits}f} {unit}", border=True)
+    cols = st.columns(5)
+    cols[0].metric(f"Average error, {m['n_days']} day{'s' if m['n_days'] > 1 else ''}", ld.number(m["MAE"], digits), border=True)
+    cols[1].metric("Backtest, one year", ld.number(reference, digits), border=True)
+
+    def baseline(col, name: str, key: str, text: str) -> None:
+        n = m[f"{key}_days"]
+        if 0 < n < m["n_days"]:   # not the same days as the first tile: say so and give the comparable number
+            name += f", {n} of {m['n_days']} days"
+            text += f" On these {n} days the model's error is {ld.number(m[f'{key}_model'], digits, unit)}."
+        col.metric(name, ld.number(m[key], digits), border=True, help=text)
+
+    baseline(cols[2], "Repeat latest day", "MAE_naive_day", "Error of repeating the latest day known at 11:00.")
+    baseline(cols[3], "Repeat last week", "MAE_naive_week", "Error of repeating the same hour one week earlier.")
     if target == "price_da":
-        cols[3].metric("Real prices inside the range", f"{m['InRange']:.0%}", border=True, help="Aim: 80%")
+        cols[4].metric("Prices in range", "–" if pd.isna(m["InRange"]) else f"{m['InRange']:.0%}", border=True,
+                       help="Share of the real prices inside the P10 to P90 range. Aim: 80%.")
     else:
-        tso = m["MAE_tso_forecast"]
-        cols[3].metric("Grid operator's forecast", "–" if pd.isna(tso) else f"{tso:,.{digits}f} {unit}", border=True,
-                       help="Published around 18:00, after the auction: an upper reference.")
+        baseline(cols[4], "Grid operator", "MAE_tso_forecast", "Its forecast comes out around 18:00, after the auction: an upper reference.")
     if m["n_days"] < 7:
         st.caption("Fewer than 7 days scored: too early to judge the model.")
     scored = days[days["target"] == target].sort_values("delivery_day")
@@ -150,7 +171,8 @@ def show_record(days: pd.DataFrame, target: str, unit: str, digits: int) -> None
         st.altair_chart(daily_chart(scored.tail(30), reference, unit, digits), width="stretch", theme=None)
     with st.expander("Scores of every day"):
         names = {"delivery_day": "Delivery day", "MAE": "Average error", "Bias": "Bias", "MAE_naive_day": "Latest known day",
-                 "MAE_naive_week": "Same hour last week", "MAE_tso_forecast": "Grid operator (18:00)"}
+                 "MAE_naive_week": "Same hour last week", "MAE_tso_forecast": "Grid operator (18:00)",
+                 "fallback": "Without gas and carbon prices"}
         st.dataframe(scored[list(names)].rename(columns=names).round(digits).iloc[::-1], hide_index=True, width="stretch")
 
 

@@ -19,6 +19,8 @@ import requests
 RELEASES = "https://github.com/henrideq007/Energy_prediction/releases/download"
 TZ = "Europe/Brussels"
 TARGETS = {"price_da": "Price", "gen_total": "Total production", "gen_solar": "Solar", "gen_wind": "Wind"}
+ISSUE_HOUR = 11   # forecast.issue_hour_local in config.yaml
+BASELINES = ["MAE_naive_day", "MAE_naive_week", "MAE_tso_forecast"]
 VALUES = ["forecast", "p10", "p90", "actual"]
 
 
@@ -57,9 +59,11 @@ def forecast_hours(payload: dict) -> pd.DataFrame:
 
 
 def days_to_look_up(hours: pd.DataFrame, today: date) -> list[str]:
-    """Today and tomorrow when the scoring job, which runs a few times a day, has not read their forecast yet."""
-    wanted = [str(today), str(today + pd.Timedelta(days=1))]
-    return [d for d in wanted if d not in set(hours["delivery_day"])]
+    """Days up to tomorrow that the scoring job, which runs a few times a day, has not read yet (two weeks back at most)."""
+    known = set(hours["delivery_day"])
+    first = max(pd.Timestamp(max(known)) if known else pd.Timestamp(today), pd.Timestamp(today) - pd.Timedelta(days=13))
+    return [str(d.date()) for d in pd.date_range(min(first, pd.Timestamp(today)), pd.Timestamp(today) + pd.Timedelta(days=1))
+            if str(d.date()) not in known]
 
 
 def add_forecasts(hours: pd.DataFrame, payloads: Iterable[dict]) -> pd.DataFrame:
@@ -67,7 +71,28 @@ def add_forecasts(hours: pd.DataFrame, payloads: Iterable[dict]) -> pd.DataFrame
     return pd.concat([f for f in [hours, *new] if not f.empty], ignore_index=True) if new else hours
 
 
+def check_complete(hours: str | None, days: str | None, summary: str | None) -> None:
+    """The job replaces its three files one by one: a missing one means "try again", not "never scored"."""
+    if len({f is None for f in (hours, days, summary)}) > 1:
+        raise RuntimeError("the published record is being updated")
+
+
 # --------------------------------------------------------------------------- one delivery day
+def forecast_notes(payload: dict | None, target: str) -> list[str]:
+    """What a reader must know about how this forecast was made."""
+    if not payload:
+        return []
+    notes, eve = [], pd.Timestamp(payload["delivery_day"]) - pd.Timedelta(days=1)
+    issued = pd.Timestamp(payload["generated_utc"]).tz_convert(TZ)
+    if not (issued.date() == eve.date() and issued.hour == ISSUE_HOUR):
+        notes.append(f"Issued on {issued:%d %b at %H:%M}, outside the 11:00 to 12:00 window: this day is not scored.")
+    if payload.get("fallback"):
+        notes.append("Gas or carbon prices were missing that morning: made with the fallback models, which do without them.")
+    if target == "price_da" and not payload.get("range_calibrated"):
+        notes.append("The P10 to P90 range of this day was not calibrated: it is too narrow.")
+    return notes
+
+
 def day_view(hours: pd.DataFrame, day: str, target: str) -> pd.DataFrame:
     """The hours of one day and target in time order, with Brussels wall-clock time and forecast error."""
     g = hours[(hours["delivery_day"] == day) & (hours["target"] == target)].sort_values("hour_utc")
@@ -85,8 +110,9 @@ def cheapest_window(view: pd.DataFrame, length: int = 3) -> tuple[str, float] | 
     if mean.isna().all():
         return None
     last = int(mean.idxmin())
-    end = view["hour_utc"].iloc[last].tz_convert(TZ) + pd.Timedelta(hours=1)
-    return f"{view['hour'].iloc[last - length + 1]} to {end:%H:%M}", float(mean.iloc[last])
+    # the end is the label of the next hour, so that 02:00 (2) stays distinct on the 25-hour day
+    end = view["hour"].iloc[last + 1] if last + 1 < len(view) else "00:00"
+    return f"{view['hour'].iloc[last - length + 1]} to {end}", float(mean.iloc[last])
 
 
 def day_score(days: pd.DataFrame, day: str, target: str) -> pd.Series | None:
@@ -97,13 +123,26 @@ def day_score(days: pd.DataFrame, day: str, target: str) -> pd.Series | None:
 
 # --------------------------------------------------------------------------- since the start
 def overall(days: pd.DataFrame, target: str) -> dict[str, float]:
-    """Average of the daily scores, weighted by the hours of each day (same result as over all hours)."""
+    """Average of the daily scores, weighted by the scored hours of each day.
+
+    A baseline can be missing on some days: `<baseline>_days` counts those it has, and `<baseline>_model` is the error
+    of the model on these same days, the only fair comparison.
+    """
     g = days[days["target"] == target]
-    out: dict[str, float] = {"n_days": len(g)}
-    for c in ("MAE", "Bias", "MAE_naive_day", "MAE_naive_week", "MAE_tso_forecast", "InRange"):
-        s = g.dropna(subset=[c]) if c in g else g.iloc[:0]
-        out[c] = float((s[c] * s["n_hours"]).sum() / s["n_hours"].sum()) if len(s) else float("nan")
+
+    def mean(c: str, s: pd.DataFrame) -> float:
+        s = s.dropna(subset=[c]) if c in s else s.iloc[:0]
+        return float((s[c] * s["n_hours"]).sum() / s["n_hours"].sum()) if len(s) else float("nan")
+
+    out: dict[str, float] = {"n_days": len(g), **{c: mean(c, g) for c in ("MAE", "Bias", "InRange", *BASELINES)}}
+    for c in BASELINES:
+        shared = g[g[c].notna()] if c in g else g.iloc[:0]
+        out[f"{c}_days"], out[f"{c}_model"] = len(shared), mean("MAE", shared)
     return out
+
+
+def number(x: float, digits: int, unit: str = "", sign: str = "") -> str:
+    return "–" if pd.isna(x) else f"{x:{sign},.{digits}f} {unit}".rstrip()
 
 
 def backtest_mae(leaderboard: pd.DataFrame, target: str) -> float:
