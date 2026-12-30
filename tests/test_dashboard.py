@@ -65,7 +65,7 @@ def test_first_forecast_before_any_scoring_run():
 
 def test_cheapest_window_is_consecutive_and_ends_after_its_last_hour():
     label, mean = ld.cheapest_window(ld.day_view(ld.forecast_hours(payload("2026-12-30")), "2026-12-30", "price_da"))
-    assert label == "03:00 to 06:00" and mean == pytest.approx(100 + 2 / 3)
+    assert label == "03–06 h" and mean == pytest.approx(100 + 2 / 3)
 
 
 def test_cheapest_window_on_the_25_hour_day():
@@ -73,7 +73,7 @@ def test_cheapest_window_on_the_25_hour_day():
     for i, row in enumerate(day["hours"]):
         row["price_da_pred"] = float(i)
     label, _ = ld.cheapest_window(ld.day_view(ld.forecast_hours(day), "2026-10-25", "price_da"))
-    assert label == "00:00 to 02:00 (2)"
+    assert label == "00–02 (2) h"
 
 
 def test_days_the_scoring_job_missed_are_looked_up():
@@ -165,11 +165,11 @@ def tiles(page):
 def test_page_shows_the_published_score_and_every_target(monkeypatch):
     page = open_page(monkeypatch, {"live-accuracy/live_hours.csv": hours_csv(), "live-accuracy/live_days.csv": DAYS,
                                    "live-accuracy/live_accuracy.md": "# Live forecast accuracy\n\nUpdated 2026-12-30 10:29 (Brussels)."})
-    assert not page.exception and tiles(page)["Average error"] == "12.0 €/MWh"
+    assert not page.exception and tiles(page)["Average error (€/MWh)"] == "12.0"
     assert tiles(page)["Average error, 2 days"] == "16.0"
     for name in ("Total production", "Solar", "Wind"):
         page.segmented_control[0].set_value(name).run()
-        assert not page.exception and tiles(page)["Average error"] == "Not scored"
+        assert not page.exception and tiles(page)["Average error (MW)"] == "–"
 
 
 def test_page_marks_a_fallback_day_and_never_prints_nan(monkeypatch):

@@ -108,20 +108,21 @@ def show_day(hours: pd.DataFrame, days: pd.DataFrame, day: str, target: str, uni
         st.warning(note)
     cols = st.columns(4)
     if score is not None:
-        cols[0].metric("Average error", ld.number(score["MAE"], digits, unit), border=True)
-        cols[1].metric("Too high (+) or too low (−)", ld.number(score["Bias"], digits, unit, "+"), border=True)
+        cols[0].metric(f"Average error ({unit})", ld.number(score["MAE"], digits), border=True)
+        cols[1].metric(f"Bias ({unit})", ld.number(score["Bias"], digits, sign="+"), border=True,
+                       help="Average of forecast minus real value: negative means too low.")
     else:
-        cols[0].metric("Average error", "Not scored", border=True,
-                       help="A day is scored once all its real values are published, and only if the forecast came out between 11:00 and 12:00.")
-        cols[1].metric("Average forecast", f"{view['forecast'].mean():,.{digits}f} {unit}", border=True)
+        cols[0].metric(f"Average error ({unit})", "–", border=True,
+                       help="Not scored yet. A day is scored once all its real values are published, and only if the forecast came out between 11:00 and 12:00.")
+        cols[1].metric(f"Average forecast ({unit})", ld.number(view["forecast"].mean(), digits), border=True)
     peak = view.loc[view["forecast"].idxmax()]
     if target == "price_da":
         cheap = ld.cheapest_window(view)
-        cols[2].metric("Cheapest 3 hours in a row, forecast", cheap[0] if cheap else "–", border=True)
-        cols[3].metric("Most expensive hour, forecast", peak["hour"], border=True)
+        cols[2].metric("Cheapest 3 hours, forecast", cheap[0] if cheap else "–", border=True)
+        cols[3].metric("Dearest hour, forecast", peak["hour"], border=True)
     else:
         cols[2].metric("Highest hour, forecast", peak["hour"], border=True)
-        cols[3].metric("Forecast at that hour", f"{peak['forecast']:,.{digits}f} {unit}", border=True)
+        cols[3].metric(f"At that hour ({unit})", ld.number(peak["forecast"], digits), border=True)
 
     st.altair_chart(forecast_chart(view, unit, digits), width="stretch", theme=None)
     if target == "price_da":

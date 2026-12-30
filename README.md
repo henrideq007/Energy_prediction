@@ -12,6 +12,8 @@ TTF/EUA ─┘   (no leakage)                                         └─ Lig
                                          best model per target ─> live forecast ─> CLI / FastAPI
 ```
 
+**[Live results dashboard](https://energyprediction-hpcqjfwasvj2fmlmevjcey.streamlit.app/)**: each daily forecast, its range, the real values and the error.
+
 ## Project status
 Tracked in Notion (business plan, roadmap, decision log, experiments). Repo docs: [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) · [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md)
 
@@ -23,7 +25,7 @@ Tracked in Notion (business plan, roadmap, decision log, experiments). Repo docs
 | 3 | Features & train/test split | 🟡 code ready |
 | 4 | Model comparison (walk-forward backtest) | 🟡 code ready — tested on synthetic data |
 | 5 | Live forecasting (API) | 🟡 code ready |
-| 6 | Dashboard, monitoring, write-up (LinkedIn) | 🟡 dashboard ready (`dashboard/`) |
+| 6 | Dashboard, monitoring, write-up (LinkedIn) | 🟡 [dashboard online](https://energyprediction-hpcqjfwasvj2fmlmevjcey.streamlit.app/) |
 
 ## Quick start (Windows, VS Code)
 

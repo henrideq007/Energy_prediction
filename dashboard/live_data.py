@@ -112,7 +112,7 @@ def cheapest_window(view: pd.DataFrame, length: int = 3) -> tuple[str, float] | 
     last = int(mean.idxmin())
     # the end is the label of the next hour, so that 02:00 (2) stays distinct on the 25-hour day
     end = view["hour"].iloc[last + 1] if last + 1 < len(view) else "00:00"
-    return f"{view['hour'].iloc[last - length + 1]} to {end}", float(mean.iloc[last])
+    return f"{view['hour'].iloc[last - length + 1]}–{end}".replace(":00", "") + " h", float(mean.iloc[last])
 
 
 def day_score(days: pd.DataFrame, day: str, target: str) -> pd.Series | None:
