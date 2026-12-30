@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches)_
+_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches; winter solar bias tested)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -20,6 +20,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (`calibration.py`, `reports/range_calibration/README.md`). Models trained before it give the raw, too narrow range.
 - **Solar at night (D-37, Proposed; active once Henri merges):** `postprocess.py` sets `gen_solar` to 0 when the sun is below the horizon,
   in the backtest and live, without retraining. The committed leaderboard predates it: solar LightGBM 169.2 becomes 168.2 MW at the next run.
+- **Winter solar (2026-12-30, `reports/solar_models/README.md`):** no lasting bias (-23, +4, -30, -27 MW over four winters, the last to 26 Dec), five corrections tested,
+  none adopted. Not testable offline: a bias from live weather forecasts (the backtest uses observed weather) → watch the live scores.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
