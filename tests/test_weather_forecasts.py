@@ -35,8 +35,24 @@ def test_a_run_covers_exactly_the_next_local_day_and_predates_the_issue_time(eve
     t = pd.DatetimeIndex(kept["time"])
     assert len(t) == hours
     assert set(t.tz_convert(TZ).date) == {(pd.Timestamp(eve) + pd.Timedelta(days=1)).date()}
-    published = pd.DatetimeIndex(kept["init"]).tz_localize("UTC") + pd.Timedelta(hours=6)
+    published = pd.DatetimeIndex(kept["init"]).tz_localize("UTC") + pd.Timedelta(hours=7, minutes=42)   # latest upload seen (ECMWF)
     assert (published < issue_time(t, TZ)).all()
+
+
+def test_icon_sunshine_is_direct_plus_diffuse_and_there_is_no_wind():
+    raw = _runs(["2026-06-14"], temperature_2m=[5], total_cloud_cover_atmosphere=[50],
+                downward_direct_short_wave_radiation_flux_surface=[200], downward_diffuse_short_wave_radiation_flux_surface=[80])
+    w = wf.icon_weather(raw, TZ)
+    assert (w["w_brussels_shortwave_radiation"] == 280).all() and "w_brussels_wind_speed_100m" not in w
+
+
+def test_average_keeps_our_forecast_where_elia_has_none():
+    assert wf.average_with(pd.Series([100.0, 50]), pd.Series([200.0, np.nan])).tolist() == [150, 50]
+
+
+def test_week_interval_contains_a_constant_difference():
+    idx = pd.date_range("2026-01-01", periods=24 * 30, freq="h", tz="UTC")
+    assert wf.week_interval(pd.Series(2.0, index=idx), TZ) == (2.0, 2.0)
 
 
 def test_later_runs_are_refused():

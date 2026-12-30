@@ -1,7 +1,8 @@
 """Archived weather forecasts, as they stood at the issue time: what do the backtests gain from observed weather?
 
 The dataset holds ERA5 (observed) weather, but the live job reads a weather forecast. This module turns the archived
-00:00 UTC run of D-1 (out by about 05:00 UTC, before the 11:00 Brussels issue time) into the same `w_*` columns.
+00:00 UTC run of D-1 into the same `w_*` columns. Upload times on the public AWS buckets (nine dates, Nov 2025 - Dec 2026): GFS up to lead 48 h
+by 04:03 UTC, ECMWF ensemble by 07:42 UTC. The issue time, 11:00 Brussels, is 09:00 UTC in summer and 10:00 in winter.
 Sources and results: reports/weather_forecast_cost/README.md.
 """
 
@@ -32,7 +33,7 @@ def for_delivery_day(runs: pd.DataFrame, tz: str = "Europe/Brussels") -> pd.Data
     time = pd.DatetimeIndex(runs["init"] + pd.to_timedelta(runs["lead"], unit="h")).tz_localize("UTC").as_unit("us")
     day = time.tz_convert(tz).tz_localize(None).normalize()
     if not (runs["init"].dt.hour == 0).all():
-        raise ValueError("only 00 UTC runs are known to be out before the 11:00 issue time")
+        raise ValueError("only 00 UTC runs were checked to be out before the 11:00 issue time")
     keep = day == pd.DatetimeIndex(runs["init"]) + pd.Timedelta(days=1)
     return runs.assign(time=time)[keep]
 
@@ -107,3 +108,16 @@ def forecast_quality(df: pd.DataFrame, forecast: pd.DataFrame) -> pd.DataFrame:
         rows.append({"column": c, "hours": len(e), "MAE": e.abs().mean(), "bias": e.mean(),
                      "corr": forecast[c].reindex(e.index).corr(df[c].reindex(e.index))})
     return pd.DataFrame(rows)
+
+
+def average_with(forecast: pd.Series, other: pd.Series) -> pd.Series:
+    """Plain mean of two forecasts; `forecast` alone where `other` has no value."""
+    return ((forecast + other) / 2).where(other.notna(), forecast)
+
+
+def week_interval(gain: pd.Series, tz: str, draws: int = 2000) -> tuple[float, float]:
+    """95% interval of a mean hourly difference, resampling whole weeks (errors of neighbouring days are related)."""
+    week = gain.groupby(gain.index.tz_convert(tz).tz_localize(None).to_period("W")).agg(["sum", "size"]).to_numpy()
+    pick = np.random.default_rng(0).integers(0, len(week), (draws, len(week)))
+    means = week[pick, 0].sum(axis=1) / week[pick, 1].sum(axis=1)
+    return tuple(np.quantile(means, [0.025, 0.975]))

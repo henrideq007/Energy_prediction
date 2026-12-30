@@ -5,7 +5,7 @@
     python scripts/run_weather_cost.py --seeds 42 43 --jobs 4
 
 Method and results: reports/weather_forecast_cost/README.md. Monthly fits are cached in reports/cache/ (git-ignored) per
-dataset file; delete that folder after changing features or models.
+dataset file; delete that folder after changing features, models, the archives or weather_forecasts.py.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ SEEDLESS = ("ridge",)
 ELIA = {"gen_wind": WIND_FC, "gen_solar": SOLAR_FC}      # Elia's own forecast, already an input of the models
 # training weather -> weather given to the model at forecast time
 TESTS = {"observed": ("observed", "ecmwf", "gfs", "icon"), "ecmwf": ("ecmwf",), "gfs": ("gfs",), "none": ("none",)}
+MIX = ", averaged with Elia"
 FIRST_MONTH, MONTHS = "2025-11", 14
 PERIODS = {"backtest year (Nov 2025 - Oct 2026)": ("2025-11-01", "2026-11-01"), "Nov - Dec 2026": ("2026-11-01", "2027-01-01"),
            "ICON-EU period (11 Feb - 4 Dec 2026)": ("2026-02-11", "2026-12-05")}
@@ -129,14 +130,6 @@ def fit_month(job: tuple[str, str, str, int, Path]) -> Path:
     return f
 
 
-def week_interval(gain: pd.Series, tz: str, draws: int = 2000) -> tuple[float, float]:
-    """95% interval of a mean hourly difference, resampling whole weeks (errors of neighbouring days are related)."""
-    week = gain.groupby(gain.index.tz_convert(tz).tz_localize(None).to_period("W")).agg(["sum", "size"]).to_numpy()
-    pick = np.random.default_rng(0).integers(0, len(week), (draws, len(week)))
-    means = week[pick, 0].sum(axis=1) / week[pick, 1].sum(axis=1)
-    return tuple(np.quantile(means, [0.025, 0.975]))
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--download", action="store_true")
@@ -173,8 +166,8 @@ def main() -> None:
                     errors.setdefault(name, []).append((p - y.reindex(p.index)).rename(s))
                     if target in ELIA:
                         elia = d["observed"][ELIA[target]].reindex(p.index)
-                        mix = p.where(elia.isna(), (p + elia) / 2)     # fixed weights, nothing tuned on the test months
-                        errors.setdefault(f"{name}, averaged with Elia", []).append(mix - y.reindex(p.index))
+                        mix = wf.average_with(p, elia)                 # fixed weights, nothing tuned on the test months
+                        errors.setdefault(name + MIX, []).append(mix - y.reindex(p.index))
                         errors.setdefault("Elia 11:00 forecast alone", []).append(elia - y.reindex(p.index))
         # absolute error of each seed, then the mean over seeds
         err = {k: pd.concat(v) for k, v in errors.items()}
@@ -188,12 +181,19 @@ def main() -> None:
                 if "given icon" in k and (target == "gen_wind" or not period.startswith("ICON")):
                     continue                          # no archived ICON-EU wind at 100 m: nothing to measure for gen_wind
                 g = sub[k] - sub[base]
-                ci = week_interval(g, cfg.tz)
+                ci = wf.week_interval(g, cfg.tz)
                 elia = {}
                 if target in ELIA:
                     h = sub[k] - sub["Elia 11:00 forecast alone"]
-                    low, high = week_interval(h, cfg.tz)
-                    elia = {"vs_elia": h.mean(), "vs_elia_low": low, "vs_elia_high": high}
+                    low, high = wf.week_interval(h, cfg.tz)
+                    plain = k.removesuffix(MIX)
+                    if plain != k:                    # what averaging changes, for the same model and weather
+                        h2 = sub[k] - sub[plain]
+                        low2, high2 = wf.week_interval(h2, cfg.tz)
+                        averaging = {"vs_not_averaged": h2.mean(), "vs_not_averaged_low": low2, "vs_not_averaged_high": high2}
+                    else:
+                        averaging = {}
+                    elia = {**averaging, "vs_elia": h.mean(), "vs_elia_low": low, "vs_elia_high": high}
                 rows.append({"target": target, "model": MODELS[target], "period": period, "variant": k, "hours": len(sub), "MAE": sub[k].mean(),
                              "bias": bias.loc[sub.index, k].mean(), "cost": g.mean(), "cost_low": ci[0], "cost_high": ci[1],
                              "cost_pct": 100 * g.mean() / sub[base].mean(), **elia})

@@ -15,7 +15,8 @@ forecast). D-11 flagged this as optimistic without measuring it. All four live m
 ## Method
 
 Same walk-forward months and models as the leaderboard (price `xgboost_gas_ratio`, wind and solar LightGBM, total ridge), 2 seeds averaged.
-Only the 16 weather columns change. Each delivery day D gets the 00:00 UTC run of D-1, out before the 11:00 issue time.
+Only the 16 weather columns change. Each delivery day D gets the 00:00 UTC run of D-1, out before the 11:00 issue time (09:00 UTC in summer): on nine dates checked,
+GFS was public by 04:03 UTC and the ECMWF ensemble by 07:42. ICON-EU was not checked.
 
 | Archive (dynamical.org, public, CC-BY-4.0) | Since | Used for |
 |---|---|---|
@@ -38,9 +39,9 @@ MAE, November 2025 to October 2026. "Today live" = trained on observed weather, 
 | Total (MW) | 711 | 721 (+1.5%) | 725 (+2.0%) | 723 | |
 
 - **Price:** with ECMWF the cost is within noise (-0.03 to +0.14 €/MWh, 95% interval over weeks); with GFS it is small but real (+0.15 to +0.63).
-- **Wind:** the cost is clear in every period (+46 to +66 MW with ECMWF). The backtest figure of 207 MW, below the 244 MW of the ENTSO-E 18:00
+- **Wind:** the cost is clear over the year (+46 to +66 MW with ECMWF, 95% interval) and in November-December 2026 (+42 to +112). The backtest figure of 207 MW, below the 244 MW of the ENTSO-E 18:00
   forecast, was due to the observed weather. With forecasts, our weather columns bring nothing over a model without them: Elia's forecast, already an input, contains them.
-- **Solar:** a smaller cost, but it also removes the lead over Elia. ICON-EU on its period: +12%, with a forecast 28 MW per hour lower on average, because
+- **Solar:** a smaller cost, but our small lead over Elia (6 MW, itself within noise) turns into a deficit. ICON-EU on its period: +12%, with a forecast 28 MW per hour lower on average, because
   its sunshine is about 11 W/m² below ERA5.
 
 ## What could be done
@@ -55,8 +56,9 @@ MAE, November 2025 to October 2026. "Today live" = trained on observed weather, 
 - **Average with Elia: proposed.** For wind it is better than today with both weather models and in both periods (-14 and -26 MW with ECMWF, -36 and -58 with GFS, intervals clear of 0).
   For solar it is better in all four cases, clearly in three (-3 MW with ECMWF in Nov-Dec is within noise). It also makes the forecast much less sensitive
   to which weather model feeds it. No retraining.
-- **Against Elia alone** the average is only slightly better over the year (wind -7 MW with ECMWF, interval -11 to -2; the others are within noise) and
+- **Against Elia alone** the average is only slightly better over the year (wind -6 MW with ECMWF, interval -11 to -2; the others are within noise) and
   for wind it is worse in November-December 2026 (+9 to +21 MW). It is a safer forecast, not proof that we beat Elia.
+- **The gain comes from averaging, not from our weather inputs:** a wind model without any weather, averaged with Elia, does as well (249 / 228 MW).
 - **Training on forecasts: not proposed.** It repairs GFS, whose wind is 2 to 4 km/h too strong inland, but adds little with ECMWF, and
   it would tie training and the live job to one weather model.
 - **Dropping weather: not proposed.** It costs 0.65 €/MWh on the price.
@@ -67,4 +69,6 @@ MAE, November 2025 to October 2026. "Today live" = trained on observed weather, 
   strong and a weaker model. The true live cost should be near this range, not necessarily inside it. The live scores will tell.
 - The 50/50 weight was not tuned, but the idea came after seeing the first year of results. November-December 2026 is only two months.
 - ECMWF cloud cover is missing from 1 April 2024 to 20 November 2025: observed cloud is kept there, which touches the first three weeks of the test year.
+- "Trained on forecasts" keeps observed weather before October 2020 (ECMWF) or May 2021 (GFS).
+- Naive baselines for the same year: `reports/leaderboard.csv`; every variant here is far better.
 - The live job runs after 11:00 and may use a more recent run than 00:00 UTC, so a slightly better one.
