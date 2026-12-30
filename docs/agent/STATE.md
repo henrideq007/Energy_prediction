@@ -20,7 +20,7 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   (`calibration.py`, `reports/range_calibration/README.md`). Models trained before it give the raw, too narrow range.
 - **Solar at night (D-37, Proposed; active once Henri merges):** `postprocess.py` sets `gen_solar` to 0 when the sun is below the horizon,
   in the backtest and live, without retraining. The committed leaderboard predates it: solar LightGBM 169.2 becomes 168.2 MW at the next run.
-- **Winter solar (2026-12-30, `reports/solar_models/README.md`):** no lasting bias (+4, -30, -27 MW over three winters), five corrections tested,
+- **Winter solar (2026-12-30, `reports/solar_models/README.md`):** no lasting bias (-23, +4, -30, -27 MW over four winters, the last to 26 Dec), five corrections tested,
   none adopted. Not testable offline: a bias from live weather forecasts (the backtest uses observed weather) → watch the live scores.
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.

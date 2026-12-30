@@ -1,6 +1,6 @@
 # Is the solar forecast too high in winter?
 
-**No, not over whole winters, and none of the five corrections tested helps enough to adopt. The solar model stays as it is.**
+**Not over whole winters: only on some very dark days, by a few tens of MW. None of the five corrections tested helps enough to adopt. The solar model stays as it is.**
 
 The question came from the first live forecast (30 December 2026), which was 1.3 to 1.7 times Elia's own around midday.
 Reproduce: `python scripts/run_solar_models.py --seeds 42` (dataset of 27 December 2026, about 15 minutes on 4 cores).
@@ -11,16 +11,21 @@ Walk-forward monthly backtest, live inputs, LightGBM. Bias = forecast minus real
 
 | Winter months of | Bias (MW) | MAE (MW) | Elia 11AM bias | Elia 11AM MAE |
 |---|---|---|---|---|
+| Nov 2023 - Feb 2024 | -23 | 73.7 | -6 | 72.9 |
 | Nov 2024 - Oct 2025 | +4 | 104.4 | +33 | 117.9 |
 | Nov 2025 - Oct 2026 | -30 | 106.2 | -21 | 109.7 |
 | 1 Nov - 26 Dec 2026 | -27 | 121.6 | -22 | 126.0 |
 
-The bias is small, changes sign from one winter to the next, and was last too **low**, not too high.
+The bias is small and changes sign, and in three of the four winters it is too **low**, not too high. The last one is not complete.
 
 **Dark days.** On the 41 winter days since November 2023 when our forecast was at least 1.3 times Elia's (`days_above_elia.csv`),
 real production was 134 GWh; we forecast 144 (7% too high) and Elia 98 (27% too low). We were closer than Elia on 22 of the 41 days, and above
-the real value on 28. So a forecast well above Elia's is no sign of a large error by itself. The very darkest days are often
-forecast too high, by a small amount in MW; taking all winter days that we ourselves *forecast* as dark (below 2,500 MWh), the total is 3% too low.
+the real value on 28.
+
+**The weak spot** is the subset like 30 December: well above Elia *and* dark by our own forecast (below 2,500 MWh for the day). That is
+14 of the 41 days. There we were 33% too high in total, above the real value on 11, and closer than Elia on only 3. In MW it is small, about 18 MW
+averaged over the day. The group was picked after seeing the results and is too small to build a correction on. Over all 60 winter days that we
+forecast below 2,500 MWh, the total is 3% too low.
 
 ## Corrections tested
 

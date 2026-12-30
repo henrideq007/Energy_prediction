@@ -75,6 +75,12 @@ def main() -> None:
         p = {v: pd.concat(pd.read_parquet(f)["p"] for f, j in zip(files, jobs) if j[0] == v and j[2] == seed) for v in sm.FITTED}
         w = sm.add_corrections(pd.DataFrame(p).assign(y=y), tz).assign(elia_11am=_DATA["elia"])
         high.append(sm.days_above_elia(w, tz).assign(seed=seed))
+        dark = w[["y", "base", "elia_11am"]].dropna()
+        dark = dark.groupby(dark.index.tz_convert(tz).normalize()).sum()
+        dark = dark[dark.index.month.isin(sm.WINTER) & (dark["base"] < 2500)]
+        print(f"seed {seed}: {len(dark)} winter days forecast below 2,500 MWh, total MWh:", dark.sum().round(0).to_dict())
+        first = w[w.index < pd.Timestamp("2024-03-01", tz=tz)]
+        print("winter 2023-24:", sm.summary(first, ["base", "elia_11am"], tz)[["winter_MAE", "winter_bias"]].round(1).to_dict("index"))
         for name, (start, end) in PERIODS.items():
             part = w.loc[(w.index >= pd.Timestamp(start, tz=tz)) & (w.index < pd.Timestamp(end or "2100-01-01", tz=tz))].dropna()
             tables.append(sm.summary(part, [*ORDER, "elia_11am"], tz).assign(period=name, seed=seed, hours=len(part)))
