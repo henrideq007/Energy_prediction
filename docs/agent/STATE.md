@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches; winter solar bias tested)_
+_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches; winter solar bias tested; price bias tested)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -22,6 +22,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   in the backtest and live, without retraining. The committed leaderboard predates it: solar LightGBM 169.2 becomes 168.2 MW at the next run.
 - **Winter solar (2026-12-30, `reports/solar_models/README.md`):** no lasting bias (-23, +4, -30, -27 MW over four winters, the last to 26 Dec), five corrections tested,
   none adopted. Not testable offline: a bias from live weather forecasts (the backtest uses observed weather) → watch the live scores.
+- **Price bias (2026-12-30, `reports/price_bias/README.md`):** October 2026 ran 11 €/MWh too low with weekly retraining (15 on monthly folds), Nov -1.5, Dec +0.4: not lasting.
+  Six corrections from past errors and two training changes tested, none adopted. Weekly retraining, as live: MAE 15.9 vs 16.4 on monthly folds (one seed).
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`
   (EDA input) 68,759 h to 2026-11-04.
 - **Issue time = D-1 11:00 Brussels** (D-29). Wind/solar same-time features = Elia "day-ahead 11AM" run.
@@ -105,4 +107,4 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
    EEX 2026 auction xlsx → `data/raw/eex/`.
 
 ## Last run
-2026-12-30 (interactive, started by Henri): year-end gas and weather caches, journal `2026-12-30-year-end-caches.md`.
+2026-12-30 (interactive, started by the coordinator for Henri): price bias, journal `2026-12-30-price-bias.md`.

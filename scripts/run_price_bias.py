@@ -1,6 +1,6 @@
 """Does the price model run too low for weeks in a row, and does a correction help? (variants and rule: energy_forecast/price_bias.py)
 
-    python scripts/run_price_bias.py --jobs 4          # about 45 minutes on 4 cores; resumes where it stopped
+    python scripts/run_price_bias.py --jobs 4          # about 50 minutes on 4 cores; resumes where it stopped
 
 Writes summary.csv and monthly.csv in reports/price_bias. Fits are cached in reports/cache/ (git-ignored) per dataset file; delete
 that folder after changing features or models.
