@@ -24,7 +24,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   none adopted. A bias from live weather forecasts: see the next line.
 - **Weather forecast errors (2026-12-30, `reports/weather_forecast_cost/README.md`):** the backtest uses observed weather. With archived ECMWF / GFS
   forecasts: price +0.4 / +2.3%, wind +27 / +39% (207 → 262 / 288 MW; Elia's 11AM run alone 255), solar +7 / +12%, total +1.5 / +2%. Wind and solar
-  leaderboards are optimistic. Best fix tested: average wind and solar 50/50 with Elia's 11AM run (needs Henri's decision).
+  leaderboards are optimistic. D-38 (Proposed; active once Henri merges): wind and solar
+  averaged 50/50 with Elia's 11AM run, no retraining. The committed leaderboard predates it: wind LightGBM about 207 → 216 MW at the next run.
 - **Price bias (2026-12-30, `reports/price_bias/README.md`):** October 2026 ran 11 €/MWh too low with weekly retraining (15 on monthly folds), Nov -1.5, Dec +0.4: not lasting.
   Six corrections from past errors and two training changes tested, none adopted. Weekly retraining, as live: MAE 15.9 vs 16.4 on monthly folds (one seed).
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`

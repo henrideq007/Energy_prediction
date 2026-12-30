@@ -22,7 +22,7 @@ from energy_forecast.config import Config
 from energy_forecast.features import (BASELINE_ONLY_PREFIXES, baseline_frame, build_features,
                                       feature_options, source_before_delivery_day, without_gas)
 from energy_forecast.models.gas_relative import COST
-from energy_forecast.postprocess import apply_physical_limits
+from energy_forecast.postprocess import apply_physical_limits, finalise
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
@@ -144,9 +144,13 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
             raise LiveForecastError(f"{len(gaps)} input(s) missing for {day}: {detail}.")
 
     out = pd.DataFrame(index=rows.index)
+    weights = cfg["models"].get("elia_average")
+    out.attrs["elia_average"] = weights or {}
     for target, b in bundles.items():
         Xt = rows.reindex(columns=b["features"])  # not strict: missing columns -> NaN (tree models cope)
-        out[f"{target}_pred"] = apply_physical_limits(pd.Series(b["model"].predict(Xt), index=rows.index), target)
+        out[f"{target}_pred"] = finalise(pd.Series(b["model"].predict(Xt), index=rows.index), rows, target, b["model_name"], weights)
+        if (weights or {}).get(target):   # our model alone, so that the live scores can tell whether averaging helps (D-38)
+            out[f"{target}_own"] = apply_physical_limits(pd.Series(b["model"].predict(Xt), index=rows.index), target)
         for q, p in _range(b, Xt).items():
             out[f"{target}_p{int(q * 100)}"] = apply_physical_limits(p, target)
         if "quantiles" in b:
@@ -208,6 +212,7 @@ def save_forecast(cfg: Config, out: pd.DataFrame, day: date, suffix: str = "") -
     payload = {"delivery_day": str(day), "generated_utc": pd.Timestamp.now(tz="UTC").isoformat(),
                "fallback": out.attrs.get("fallback"),   # null = the normal models
                "range_calibrated": out.attrs.get("range_calibrated"),   # false = P10-P90 is too narrow (D-36)
+               "elia_average": out.attrs.get("elia_average"),   # share of Elia's forecast in ours, per target (D-38)
                "hours": json.loads(out.round(2).reset_index().to_json(orient="records", date_format="iso"))}
     (d / f"forecast_{day}{suffix}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     log.info("Saved forecast for %s to %s", day, d)

@@ -1,13 +1,21 @@
-"""Physical limits applied to every forecast, in the backtest and live (D-37).
+"""Steps applied to every forecast, in the backtest and live (D-37).
 
+Wind and solar are first averaged with Elia's own 11AM forecast (D-38, `average_with_elia`).
 Production is never negative, and solar production is zero while the sun is below the horizon: the models only
 learn that approximately and leave a few MW, sometimes tens of MW, in the dark hours.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import numpy as np
 import pandas as pd
+
+from energy_forecast.features import SOLAR_FC, WIND_FC
+
+ELIA_FORECAST = {"gen_wind": WIND_FC, "gen_solar": SOLAR_FC}
+BASELINES = ("naive_day", "seasonal_naive_week", "tso_forecast")   # references: never mixed
 
 BELGIUM = (50.5, 4.5)      # latitude, longitude of the middle of the country (degrees)
 SUNRISE_ELEVATION = -0.83  # degrees: upper edge of the sun on the horizon, with refraction
@@ -47,3 +55,26 @@ def apply_physical_limits(forecast: pd.Series, target: str) -> pd.Series:
     if target == "gen_solar":
         out = out.mask(is_dark(out.index) & out.notna(), 0.0)  # a missing forecast stays visible as missing
     return out
+
+
+def average_with_elia(forecast: pd.Series, inputs: pd.DataFrame, target: str, model: str, weights: Mapping[str, float] | None) -> pd.Series:
+    """`forecast` averaged with Elia's 11AM forecast, read in the model `inputs` (D-38). `weights`: Elia's share per target.
+
+    Baselines and targets without a weight are unchanged, and so are hours for which Elia has no value. A day of solar at 0 throughout
+    is a gap in Elia's data (8 days between Oct 2020 and June 2023), not a forecast.
+    """
+    share = (weights or {}).get(target, 0)
+    column = ELIA_FORECAST.get(target)
+    if not share or model in BASELINES or column not in inputs:
+        return forecast
+    elia = inputs[column].reindex(forecast.index)
+    if target == "gen_solar":
+        day = elia.index.tz_convert("Europe/Brussels").date
+        elia = elia.where(elia.groupby(day).transform("max") > 0)
+    return ((1 - share) * forecast + share * elia).where(elia.notna(), forecast)
+
+
+def finalise(forecast: pd.Series, inputs: pd.DataFrame, target: str, model: str, weights: Mapping[str, float] | None) -> pd.Series:
+    """Model output -> issued forecast, the same in the backtest and live."""
+    ours = apply_physical_limits(forecast, target)
+    return apply_physical_limits(average_with_elia(ours, inputs, target, model, weights), target)
