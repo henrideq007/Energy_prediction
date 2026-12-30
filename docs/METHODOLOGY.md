@@ -126,7 +126,8 @@ datasets (`docs/DATA_SOURCES.md`).
 **Live accuracy.** `energy-forecast score` compares each issued forecast with the values ENTSO-E publishes afterwards
 (`src/energy_forecast/live_accuracy.py`; `live-accuracy.yml` runs it several times a day and publishes the release
 `live-accuracy`). Same baselines and metrics as the backtest. Rules:
-- only forecasts issued between 11:00 and 12:00 on D-1 count; days without one are listed as missed;
+- only forecasts issued between 11:00 and 12:00 on D-1 count; days without one are listed as missed (and reported to Henri
+  as a GitHub issue the same afternoon, `missing-forecast.yml`);
 - a day is scored once all its hours are published (7 days after delivery, up to 4 may stay missing for good); production only
   after the delivery day is over. Unlike in the backtest, gaps in the real values are not interpolated;
 - production is downloaded again until 7 days after delivery, because ENTSO-E revises it;
