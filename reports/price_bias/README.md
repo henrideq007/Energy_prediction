@@ -19,7 +19,7 @@ Bias = forecast minus real, in €/MWh. The live model is retrained every Sunday
 - **October did not last:** -1.5 in November and +0.4 in December 2026. There is no lasting evening bias either.
 - **Part of October came from the monthly backtest.** With weekly retraining, as live, its bias is -11.0 instead of -15.4.
   Over Nov 2025 - Oct 2026 the MAE is 15.9 instead of 16.4 with monthly retraining (one seed): the leaderboard, on monthly folds, probably makes the live setup look slightly worse than it is.
-- **Yesterday's error says little about today's:** the correlation of daily mean errors is 0.20 from one day to the next, and about 0 from two days on.
+- **Yesterday's error says little about today's:** the correlation of daily mean errors is 0.21 from one day to the next, and about 0 from two days on.
   This is why corrections from recent errors have little to work with.
 
 ## Corrections tested
@@ -42,13 +42,14 @@ MAE in €/MWh; in brackets, change against today's model.
 | trained on the last 3 years only (`window3y`) | 14.52 (+0.22) | 16.80 (+0.38) | 31.26 (+5.75) |
 
 - **`learned` is the only one to pass the selection year, and it fails both checks after it:** a gain of 0.3% where 1% was needed, 6 months of 12, and a higher error in November-December.
-- Corrections do help in October 2026 itself (22.7 → 21.3 to 22.1), and lose as much or more elsewhere. All six raise the error in November-December.
-- Forgetting older years makes the model worse, clearly so in the expensive last two months.
+- All six help in October 2026 itself (22.7 → 21.3 to 22.1) and raise the error in November-December. Over the 26 months, five lose more elsewhere than they
+  gain in October; `learned` ends slightly better (-0.05 €/MWh), far below the 1% required.
+- Forgetting older years does not help, and is clearly worse in the expensive last two months.
 
-95% intervals (blocks of 7 days) are in `summary.csv`, the 26 months in `monthly.csv`.
+95% intervals (blocks of 7 days) and evening bias are in `summary.csv`, the 26 months in `monthly.csv`; the script prints the correlations.
 
 ## Limits
-- One seed. The six corrections share the same forecasts, so seed noise mostly cancels between them; for the two training changes, differences under about 0.3 are noise.
+- One seed. The six corrections share the same forecasts, so seed noise mostly cancels between them; for the two training changes, read differences under about 0.3 as noise (`docs/METHODOLOGY.md`, section 6).
 - October 2026 was already known when the list was written; November-December was not.
 - Observed weather (D-11). A bias coming from live weather forecasts cannot show here: only the live scores can tell.
 - The larger problem in the last two months is the size of the errors (MAE 25), not their direction.

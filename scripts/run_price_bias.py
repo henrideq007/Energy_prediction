@@ -69,6 +69,8 @@ def main() -> None:
 
     week = pb.corrections(y.reindex(p["week", "base"].index), p["week", "base"], cost.reindex(p["week", "base"].index), tz)
     month = pd.DataFrame({v: s for (r, v), s in p.items() if r == "month"})
+    scored = week["base"][week.index >= pd.Timestamp(PERIODS["select"][0], tz=tz)]
+    print("persistence of the error, weekly refits:", pb.persistence(scored - y.reindex(scored.index), tz))
     tables, monthly = [], []
     for refit, w in (("week", week), ("month", month)):
         w = w.assign(y=y.reindex(w.index))

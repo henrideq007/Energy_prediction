@@ -92,3 +92,19 @@ def test_the_rule_decides_as_written():
     assert not pb.confirmed("x", good, worse)
     assert not pb.confirmed("x", flat, good)
     assert not pb.confirmed("x", _table((20, 0), (19, 0), months=6), good)
+
+
+def test_recency_with_equal_weights_is_the_live_model(monkeypatch):
+    h = _hours("2025-01-01", "2025-05-01")
+    cost = pd.Series(np.random.default_rng(1).uniform(80, 120, len(h)), index=h)
+    X = pd.DataFrame({"ccgt_srmc": cost, "hour": h.hour, "price_da_lag24": cost})
+    y = cost * (1 + 0.02 * X["hour"])
+    fold = next(iter(pb.weekly_folds(h, "2025-04-07", TZ)))
+    monkeypatch.setattr(pb, "age_weights", lambda index: np.ones(len(index)))
+    pd.testing.assert_series_equal(pb.fit_predict("recency", X, y, fold, 0), pb.fit_predict("base", X, y, fold, 0))
+
+
+def test_persistence_sees_errors_that_last():
+    h = _hours("2026-01-01", "2026-05-01")
+    slow = pd.Series(np.sin(np.arange(len(h)) / 24 / 5), index=h)
+    assert pb.persistence(slow, TZ)["day1"] > 0.9

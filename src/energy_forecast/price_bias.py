@@ -123,9 +123,18 @@ def summary(w: pd.DataFrame, tz: str) -> pd.DataFrame:
     """MAE and bias (forecast - real) of every column of `w` but `y`, and the number of months with a lower MAE than `base`."""
     month = w.index.tz_convert(tz).tz_localize(None).to_period("M")
     err = w.drop(columns="y").sub(w["y"], axis=0)
+    hour = w.index.tz_convert(tz).hour
+    evening = (hour >= 16) & (hour < 21)
     monthly = err.abs().groupby(month).mean()
-    return pd.DataFrame({"MAE": err.abs().mean(), "bias": err.mean(), "months_better": monthly.lt(monthly["base"], axis=0).sum(),
+    return pd.DataFrame({"MAE": err.abs().mean(), "bias": err.mean(), "bias_16_21": err[evening].mean(), "months_better": monthly.lt(monthly["base"], axis=0).sum(),
                          "months": len(monthly)})
+
+
+def persistence(err: pd.Series, tz: str, days: int = 7) -> dict[str, float]:
+    """Correlation of the daily mean error with the one 1..`days` days before, and of the monthly one with the month before."""
+    daily = err.groupby(_day(err.index, tz)).mean().asfreq("D")
+    monthly = daily.groupby(daily.index.to_period("M")).mean()
+    return {**{f"day{k}": round(daily.autocorr(k), 2) for k in range(1, days + 1)}, "month1": round(monthly.autocorr(1), 2)}
 
 
 def chosen(select: pd.DataFrame) -> str | None:
