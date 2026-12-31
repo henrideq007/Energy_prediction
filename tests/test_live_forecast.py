@@ -437,3 +437,12 @@ def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch
     known.loc[known.index >= pd.Timestamp("2024-08-19", tz=TZ), "nb_FR_load_fc"] = np.nan
     with pytest.raises(LiveForecastError, match="nb_FR_load_fc_lag24"):
         predict.predict_from_frame(cfg, known, DAY, strict=True)
+
+
+def test_data_without_elia_columns_still_gives_a_forecast(cfg, data):
+    """The `demo` command: synthetic data, no Elia series, nothing to average with."""
+    df = data.drop(columns=ELIA_11H)
+    train_final(cfg, df.loc[: "2024-08-10"], model_override="ridge")
+    out = predict.predict_from_frame(cfg, df, DAY)
+    assert out["gen_wind_elia"].isna().all()
+    np.testing.assert_allclose(out["gen_wind_pred"], out["gen_wind_own"])
