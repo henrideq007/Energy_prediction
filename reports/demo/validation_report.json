@@ -12,7 +12,7 @@
     "load_actual": 0.0,
     "load_forecast": 0.0,
     "gen_solar": 0.0,
-    "gen_wind": 0.017111567419575632,
+    "gen_wind": 0.008555783709787816,
     "gen_nuclear": 0.0,
     "gen_gas": 0.0,
     "gen_total": 0.0,
@@ -30,7 +30,8 @@
   },
   "out_of_bounds": {},
   "interpolated": {
-    "load_actual": 40
+    "load_actual": 40,
+    "gen_wind": 3
   },
   "flagged_spikes": 557,
   "negative_price_hours": 775,

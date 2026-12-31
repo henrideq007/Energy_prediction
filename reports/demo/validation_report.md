@@ -8,7 +8,7 @@
 
 | column | missing % (after cleaning) | out-of-bounds removed | short gaps interpolated |
 |---|---|---|---|
-| gen_wind | 0.02 | 0 | 0 |
+| gen_wind | 0.01 | 0 | 3 |
 | price_da | 0.00 | 0 | 0 |
 | price_da_FR | 0.00 | 0 | 0 |
 | price_da_NL | 0.00 | 0 | 0 |
