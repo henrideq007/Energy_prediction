@@ -22,7 +22,7 @@ from energy_forecast.config import Config
 from energy_forecast.features import (BASELINE_ONLY_PREFIXES, baseline_frame, build_features,
                                       feature_options, source_before_delivery_day, without_gas)
 from energy_forecast.models.gas_relative import COST
-from energy_forecast.postprocess import apply_physical_limits, finalise
+from energy_forecast.postprocess import ELIA_FORECAST, apply_physical_limits, finalise
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
@@ -150,6 +150,7 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
         Xt = rows.reindex(columns=b["features"])  # not strict: missing columns -> NaN (tree models cope)
         out[f"{target}_pred"] = finalise(pd.Series(b["model"].predict(Xt), index=rows.index), rows, target, b["model_name"], weights)
         if (weights or {}).get(target):   # our model alone, so that the live scores can tell whether averaging helps (D-38)
+            out[f"{target}_elia"] = rows[ELIA_FORECAST[target]]
             out[f"{target}_own"] = apply_physical_limits(pd.Series(b["model"].predict(Xt), index=rows.index), target)
         for q, p in _range(b, Xt).items():
             out[f"{target}_p{int(q * 100)}"] = apply_physical_limits(p, target)

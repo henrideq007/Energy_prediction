@@ -18,14 +18,15 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   forest 19.27, ridge 19.75 €/MWh. The "Leaderboard" line below is the same data without D-33; production is identical.
 - **P10-P90 calibrated at every training (D-36, Proposed; active once Henri merges):** 66% → 79% of hours over the year, 67-92% by month
   (`calibration.py`, `reports/range_calibration/README.md`). Models trained before it give the raw, too narrow range.
-- **Solar at night (D-37, Proposed; active once Henri merges):** `postprocess.py` sets `gen_solar` to 0 when the sun is below the horizon,
-  in the backtest and live, without retraining. The committed leaderboard predates it: solar LightGBM 169.2 becomes 168.2 MW at the next run.
+- **Solar at night (D-37, Accepted):** `postprocess.py` sets `gen_solar` to 0 when the sun is below the horizon,
+  in the backtest and live, without retraining.
 - **Winter solar (2026-12-30, `reports/solar_models/README.md`):** no lasting bias (-23, +4, -30, -27 MW over four winters, the last to 26 Dec), five corrections tested,
   none adopted. A bias from live weather forecasts: see the next line.
 - **Weather forecast errors (2026-12-30, `reports/weather_forecast_cost/README.md`):** the backtest uses observed weather. With archived ECMWF / GFS
   forecasts: price +0.4 / +2.3%, wind +27 / +39% (207 → 262 / 288 MW; Elia's 11AM run alone 255), solar +7 / +12%, total +1.5 / +2%. Wind and solar
-  leaderboards are optimistic. D-38 (Proposed; active once Henri merges): wind and solar
-  averaged 50/50 with Elia's 11AM run, no retraining. The committed leaderboard predates it: wind LightGBM about 207 → 216 MW at the next run.
+  leaderboards are optimistic. D-38 (Accepted, live since the forecast for 1 Jan 2027): wind and solar
+  averaged 50/50 with Elia's 11AM run. Leaderboard rows re-run on 31 Dec with it: wind LightGBM 216 MW, solar 165 (new baseline `elia_11am`: 255 and 175).
+  The live report compares the average with each half (`_own`, `_elia` in the forecast files).
 - **Price bias (2026-12-30, `reports/price_bias/README.md`):** October 2026 ran 11 €/MWh too low with weekly retraining (15 on monthly folds), Nov -1.5, Dec +0.4: not lasting.
   Six corrections from past errors and two training changes tested, none adopted. Weekly retraining, as live: MAE 15.9 vs 16.4 on monthly folds (one seed).
 - `dataset.parquet`: 68,784 h × 92 columns, 2019-01-01 → 2026-11-05; core columns < 2% missing. `dataset_clean.parquet`

@@ -131,6 +131,7 @@ def test_live_wind_and_solar_are_averaged_with_elia_and_nothing_else_is(cfg, liv
         elia = data[column].reindex(averaged.index.tz_convert("UTC")).to_numpy()
         light = ~is_dark(averaged.index) if target == "gen_solar" else np.full(24, True)
         np.testing.assert_allclose(averaged[f"{target}_pred"][light], ((alone[f"{target}_pred"] + elia) / 2)[light])
+        np.testing.assert_allclose(averaged[f"{target}_elia"], elia)
         np.testing.assert_allclose(averaged[f"{target}_own"], alone[f"{target}_pred"])
     assert not any(c.endswith("_own") for c in alone)
     for target in ("price_da", "gen_total"):
@@ -288,7 +289,7 @@ def test_missing_model_is_refused(cfg, live):
 
 
 def test_pick_best_skips_the_tso_forecast(cfg):
-    pd.DataFrame({"target": ["gen_solar"] * 3, "model": ["tso_forecast", "ridge", "lightgbm"], "MAE": [168, 222, 175]}
+    pd.DataFrame({"target": ["gen_solar"] * 4, "model": ["tso_forecast", "elia_11am", "ridge", "lightgbm"], "MAE": [168, 170, 222, 175]}
                  ).to_csv(cfg.path("reports_dir") / "leaderboard.csv", index=False)
     assert pick_best(cfg, "gen_solar") == "lightgbm"
 

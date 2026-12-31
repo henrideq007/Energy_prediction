@@ -17,12 +17,14 @@ from sklearn.linear_model import RidgeCV
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from energy_forecast.features import SOLAR_FC, WIND_FC
 from energy_forecast.models.gas_relative import FORMS, GasRelativeRegressor
 
 MODEL_DESCRIPTIONS = {
     "naive_day": "Baseline: value of the most recent valid lag (24h for prices, 48h for actuals).",
     "seasonal_naive_week": "Baseline: same hour one week earlier (lag 168h).",
     "tso_forecast": "Baseline (production only): the TSO's published day-ahead forecast.",
+    "elia_11am": "Baseline (wind and solar): Elia's own 11:00 forecast, half of which is in ours (D-38).",
     "ridge": "Linear model with standardised features and CV-tuned L2 penalty (LEAR-style).",
     "random_forest": "Bagged decision trees; robust non-linear benchmark.",
     "lightgbm": "Gradient-boosted trees (LightGBM); usually the strongest tabular model.",
@@ -37,6 +39,7 @@ MODEL_DESCRIPTIONS = {
 }
 
 TSO_COLUMN = {"gen_solar": "fc_solar", "gen_wind": "fc_wind", "gen_total": "fc_gen_total"}
+ELIA_COLUMN = {"gen_wind": WIND_FC, "gen_solar": SOLAR_FC}   # the 11AM run, known at the issue time (D-29)
 
 
 class ColumnBaseline(BaseEstimator, RegressorMixin):
@@ -76,6 +79,8 @@ def get_model(name: str, target: str, X_cols, random_state: int = 42, quantile: 
         return ColumnBaseline(week, _smallest_lag_col(X_cols, target))
     if name == "tso_forecast":
         return ColumnBaseline(TSO_COLUMN.get(target), week)
+    if name == "elia_11am":
+        return ColumnBaseline(ELIA_COLUMN.get(target), week)
     if name == "ridge":
         return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
                              RidgeCV(alphas=np.logspace(-2, 3, 12)))

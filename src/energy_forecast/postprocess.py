@@ -15,7 +15,7 @@ import pandas as pd
 from energy_forecast.features import SOLAR_FC, WIND_FC
 
 ELIA_FORECAST = {"gen_wind": WIND_FC, "gen_solar": SOLAR_FC}
-BASELINES = ("naive_day", "seasonal_naive_week", "tso_forecast")   # references: never mixed
+BASELINES = ("naive_day", "seasonal_naive_week", "tso_forecast", "elia_11am")   # references: never mixed
 
 BELGIUM = (50.5, 4.5)      # latitude, longitude of the middle of the country (degrees)
 SUNRISE_ELEVATION = -0.83  # degrees: upper edge of the sun on the horizon, with refraction

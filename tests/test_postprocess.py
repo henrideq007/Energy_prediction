@@ -80,7 +80,7 @@ def test_wind_is_averaged_with_elia_except_where_elia_is_missing():
     assert out.iloc[3] == 100 and (out.drop(out.index[3]) == 200).all()
 
 
-@pytest.mark.parametrize("target, model, weights", [("gen_wind", "tso_forecast", W), ("gen_wind", "naive_day", W), ("gen_total", "ridge", W),
+@pytest.mark.parametrize("target, model, weights", [("gen_wind", "tso_forecast", W), ("gen_wind", "elia_11am", W), ("gen_wind", "naive_day", W), ("gen_total", "ridge", W),
                                                     ("price_da", "xgboost", W), ("gen_wind", "lightgbm", {}), ("gen_wind", "lightgbm", None)])
 def test_what_is_not_averaged(target, model, weights):
     p = pd.Series(100.0, index=local_day("2026-12-28"))
@@ -99,3 +99,13 @@ def test_a_solar_day_at_zero_from_elia_is_a_gap_not_a_forecast():
     p = pd.Series(100.0, index=local_day("2026-06-21"))
     out = finalise(p, pd.DataFrame({SOLAR_FC: 0.0}, index=p.index), "gen_solar", "lightgbm", W)
     assert out.max() == 100
+
+
+def test_elia_baseline_copies_elia_and_exists_only_for_wind_and_solar():
+    from energy_forecast.backtest import _models_for
+    from energy_forecast.models import get_model
+
+    X = pd.DataFrame({WIND_FC: [10.0, np.nan], "gen_wind_lag168": [1.0, 2.0]})
+    assert get_model("elia_11am", "gen_wind", X.columns).fit(X, pd.Series([5.0, 5.0])).predict(X).tolist() == [10, 2]
+    cfg = load_config()
+    assert [("elia_11am" in _models_for(cfg, t, None)) for t in cfg.all_targets] == [False, False, True, True]
