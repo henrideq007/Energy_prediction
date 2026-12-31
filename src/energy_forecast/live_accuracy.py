@@ -41,6 +41,7 @@ MIN_HOURS = 20       # same threshold as metrics.peak_hour_hit
 FORECAST_FILE = re.compile(r"forecast_(\d{4}-\d{2}-\d{2})\.json")   # not the *_off_schedule test runs
 KEYS = ["hour_utc", "target"]
 OBSERVED = ["actual", "naive_day", "naive_week", "tso_forecast", "actual_asof"]
+PARTS = ["own", "elia"]   # the two halves of the averaged wind and solar forecasts (D-38), when the file has them
 HOURS_CSV, DAYS_CSV, REPORT_MD = "live_hours.csv", "live_days.csv", "live_accuracy.md"
 Fetch = Callable[[Config, pd.Timestamp, pd.Timestamp], pd.DataFrame]
 
@@ -65,7 +66,8 @@ def load_forecasts(cfg: Config, folder: Path) -> tuple[pd.DataFrame, pd.DataFram
             if f"{t}_pred" in rows:
                 hours.append(pd.DataFrame({
                     "delivery_day": day, "hour_utc": hour, "target": t, "forecast": rows[f"{t}_pred"],
-                    "p10": rows.get(f"{t}_p10", np.nan), "p90": rows.get(f"{t}_p90", np.nan)}))
+                    "p10": rows.get(f"{t}_p10", np.nan), "p90": rows.get(f"{t}_p90", np.nan),
+                    **{c: pd.to_numeric(rows[f"{t}_{c}"]) if f"{t}_{c}" in rows else np.nan for c in PARTS}}))
     if not issues:
         return pd.DataFrame(), pd.DataFrame()
     return pd.concat(hours, ignore_index=True), pd.DataFrame(issues)
@@ -168,6 +170,7 @@ def score(g: pd.DataFrame, tz: str) -> dict:
     return {"n_days": s["delivery_day"].nunique(), "n_hours": len(s), "MAE": _mae(s, "forecast"),
             "Bias": float((s["forecast"] - s["actual"]).mean()), "MeanActual": float(s["actual"].mean()),
             "MAE_naive_day": _mae(s, "naive_day"), "MAE_naive_week": naive, "MAE_tso_forecast": _mae(s, "tso_forecast"),
+            **{f"MAE_{c}": _mae(s, c) for c in PARTS},
             "rMAE": _mae(both, "forecast") / naive if naive else np.nan,
             "DirAcc": direction_accuracy(s["actual"].reindex(grid), s["forecast"].reindex(grid)),
             "PeakHit": peak_hour_hit(s["actual"], s["forecast"], tz),
@@ -240,6 +243,9 @@ def report(cfg: Config, scored: pd.DataFrame, days: pd.DataFrame, issues: pd.Dat
               "- Bias: negative = forecast too low on average.",
               "- In the backtest's range: MAE no higher than in the worst month of the backtest, judged from 7 days on. The backtest is that of "
               "the normal model `train` picks today, also for days made with the fallback models."]
+    lines.append("- The backtest uses observed weather, the live forecast a weather forecast. Past weather forecasts put the averaged wind error near 250 MW "
+                 "and solar near 173 MW over a year (reports/weather_forecast_cost): a live error a little above the backtest is expected.")
+    lines += _averaging(cfg, scored)
     p = scored[scored["target"] == price]
     if not p.empty:
         m = score(p, cfg.tz)
@@ -255,6 +261,18 @@ def report(cfg: Config, scored: pd.DataFrame, days: pd.DataFrame, issues: pd.Dat
         lines.append(f"| {day} | " + " | ".join(cells) + f" | {_num(100 * by['InRange'].get(price, np.nan), 0)}% |")
     lines += ["", f"Real values can still be revised for {SETTLE_DAYS} days after delivery. A dash means that the day is not fully published yet."]
     return "\n".join(lines).replace("| –% |", "| – |") + "\n"
+
+
+def _averaging(cfg: Config, scored: pd.DataFrame) -> list[str]:
+    """Is the average of our model and Elia's forecast better than each alone? Same hours for all three (D-38)."""
+    rows = []
+    for t in cfg.all_targets:
+        g = scored[scored["target"] == t].dropna(subset=PARTS)
+        if len(g):
+            rows.append(f"| {t} | {g['delivery_day'].nunique()} | **{_num(_mae(g, 'forecast'), 0)}** | {_num(_mae(g, 'own'), 0)} | {_num(_mae(g, 'elia'), 0)} |")
+    if not rows:
+        return []
+    return ["", "## Averaging with Elia (MAE, MW)", "", "| Target | Days | Issued (average) | Our model alone | Elia 11:00 alone |", "|---|---|---|---|---|", *rows]
 
 
 def _fetch_entsoe(cfg: Config, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
@@ -277,7 +295,7 @@ def run(cfg: Config, now: pd.Timestamp | None = None, fetch: Fetch = _fetch_ents
     scored = scored_hours(cfg, hours, issues, now)
     days = daily_scores(cfg, scored, issues)
     text = report(cfg, scored, days, issues, now)
-    values = ["forecast", "p10", "p90", *(c for c in OBSERVED if c != "actual_asof")]
+    values = ["forecast", "p10", "p90", *PARTS, *(c for c in OBSERVED if c != "actual_asof")]
     hours.assign(**hours[values].astype(float).round(2)).to_csv(out / HOURS_CSV, index=False)
     days.round(4).to_csv(out / DAYS_CSV, index=False)
     (out / REPORT_MD).write_text(text, encoding="utf-8")

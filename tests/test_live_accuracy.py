@@ -184,3 +184,17 @@ def test_report_judges_against_the_backtest_from_seven_days_on(cfg, truth):
     issue(cfg, truth, "2026-12-07")
     text = la.run(cfg, at("2026-12-08 15:00"), source(truth))
     assert "3.0 (2.0 to 4.0)" in text and "**no, worse**" in text
+
+
+def test_average_is_compared_with_each_half_on_the_days_that_have_them(cfg, truth):
+    issue(cfg, truth, "2026-12-30")                          # an older file, without the two halves
+    issue(cfg, truth, "2026-12-31")
+    f = cfg.path("forecasts_dir") / "forecast_2026-12-31.json"
+    payload = json.loads(f.read_text())
+    for h in payload["hours"]:
+        h["gen_wind_own"], h["gen_wind_elia"] = h["gen_wind_pred"] + 4, h["gen_wind_pred"] - 4     # errors: 9 and 1
+    f.write_text(json.dumps(payload))
+    text = la.run(cfg, at("2027-01-01 15:00"), source(truth))
+    assert "| gen_wind | 1 | **5** | 9 | 1 |" in text and "| gen_solar | 1 |" not in text
+    d = days(cfg).set_index(["delivery_day", "target"])
+    assert d.loc[("2026-12-31", "gen_wind"), "MAE_own"] == 9 and np.isnan(d.loc[("2026-12-30", "gen_wind"), "MAE_own"])

@@ -26,6 +26,7 @@ from energy_forecast.config import Config
 from energy_forecast.features import feature_options, leakage_check, make_xy, with_baseline_columns
 from energy_forecast.metrics import all_metrics
 from energy_forecast.models import get_model
+from energy_forecast.models.registry import ELIA_COLUMN
 from energy_forecast.periods import CSV_NAME as PERIOD_CSV
 from energy_forecast.periods import period_table
 from energy_forecast.postprocess import finalise
@@ -58,7 +59,7 @@ def _models_for(cfg: Config, target: str, override: list[str] | None) -> list[st
     if override:
         return [m for m in override if not (m == "tso_forecast" and target == cfg["targets"]["price"])]
     key = "price" if target == cfg["targets"]["price"] else "production"
-    return cfg["models"][key]
+    return [m for m in cfg["models"][key] if m != "elia_11am" or target in ELIA_COLUMN]
 
 
 def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None, models: list[str] | None = None,

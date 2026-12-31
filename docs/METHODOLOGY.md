@@ -100,6 +100,7 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
    for the middle of Belgium, no data needed). `gen_total` is forecast by its own model and is not touched.
    Before that, wind and solar are averaged 50/50 with Elia's 11AM forecast (`models.elia_average`, D-38). With the observed weather of the
    backtest this makes wind look slightly worse (207 → 216 MW); with real weather forecasts it is better (262 → 249 with ECMWF, 288 → 252 with GFS).
+   The baseline `elia_11am` is Elia's forecast alone: a yardstick for wind and solar, never trained nor averaged.
 6. **Evaluate** — MAE (primary), RMSE, sMAPE, rMAE vs weekly naive, direction accuracy (hour-to-hour price moves), peak-hour hit rate.
    The backtest also splits them by market period (`split.backtest.periods`, `backtest_period_metrics.csv`), with the
    bias and the MAE as % of the mean level; `energy-forecast periods` redoes the split from saved predictions.
@@ -136,7 +137,7 @@ datasets (`docs/DATA_SOURCES.md`).
   no higher than the worst month, from 7 scored days on. It is a reading aid, not a statistical test.
 
 Check on past forecasts: `python scripts/replay_live_accuracy.py --predictions DIR` writes the predictions of a backtest (365 days,
-run `20261225-0853-b5c8`) as live files, scores them against `dataset.parquet` and stops unless MAE and rMAE equal the leaderboard.
+run `20261225-0853-b5c8`; since D-38 wind and solar have their own runs, named in `reports/leaderboard.md`) as live files, scores them against `dataset.parquet` and stops unless MAE and rMAE equal the leaderboard.
 
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`
 on `dataset_clean.parquet` (in Europe/Brussels local time) and writes `reports/eda/eda_summary.md`
