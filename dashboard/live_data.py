@@ -147,7 +147,7 @@ def number(x: float, digits: int, unit: str = "", sign: str = "") -> str:
 
 def backtest_mae(leaderboard: pd.DataFrame, target: str) -> float:
     """Backtest error of the best model that can run at the issue time (rule of energy_forecast.train.pick_best)."""
-    g = leaderboard[(leaderboard["target"] == target) & (leaderboard["model"] != "tso_forecast")]
+    g = leaderboard[(leaderboard["target"] == target) & ~leaderboard["model"].isin(["tso_forecast", "elia_11am"])]
     return float(g["MAE"].min())
 
 

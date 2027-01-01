@@ -15,6 +15,7 @@ All sources are free. Everything is downloaded by `python -m energy_forecast -v 
 | 3d | [IMF via FRED](https://fred.stlouisfed.org/series/PNGASEUUSDM) | Monthly EU gas price (TTF-based) → EUR/MWh, back-fill 2019 → Sep 2021 only | CSV, no key | `ttf_gas`, `flag_gas_monthly_proxy` |
 | 5 | [EEX EU ETS auctions](https://www.eex.com/en/markets/environmentals/eu-ets1-eu-ets2-auctions/eu-ets1-auctions) | EUA primary-auction clearing price (≈210 days/year), 2018 → 2025 | Yearly xlsx reports (archive zip auto-downloaded) | `eua_carbon` |
 | 6 | Yahoo Finance `CO2.L` | SparkChange EUA ETC (EUR) × rolling auction/ETC ratio — fills auction-free days and 2026 (D-26) | `yfinance` | `eua_carbon`, `flag_eua_etc_proxy` |
+| – | [dynamical.org](https://dynamical.org) archives of ECMWF, GFS and ICON-EU forecasts | Past weather forecasts, to measure what forecast errors cost (`reports/weather_forecast_cost/`). Not used by any model | Public S3, no key, CC-BY-4.0, `scripts/run_weather_cost.py --download` | none |
 | 7 | Python `holidays` | Belgian public holidays | package | features only |
 
 ## Candidate sources (used only once adopted after an ablation test — D-15, D-24)

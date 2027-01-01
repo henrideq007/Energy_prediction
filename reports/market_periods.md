@@ -1,7 +1,8 @@
 # Do the models hold up when the market changes? (T55)
 
 ## Update, 25 Dec 2026: run `20261225-0853-b5c8`, with the gas-relative price model (D-35)
-Same data and inputs as the run below, one more price model. `backtest_period_metrics.csv` holds this run.
+Same data and inputs as the run below, one more price model. `backtest_period_metrics.csv` holds this run for price and total; its
+wind and solar rows were re-run on 31 Dec with the Elia average (D-38).
 
 | Price, MAE in €/MWh | `calm_winter` | `spring_negative` | `rising_gas` | Bias, October 2026 |
 |---|---|---|---|---|

@@ -26,9 +26,10 @@ from energy_forecast.config import Config
 from energy_forecast.features import feature_options, leakage_check, make_xy, with_baseline_columns
 from energy_forecast.metrics import all_metrics
 from energy_forecast.models import get_model
+from energy_forecast.models.registry import ELIA_COLUMN
 from energy_forecast.periods import CSV_NAME as PERIOD_CSV
 from energy_forecast.periods import period_table
-from energy_forecast.postprocess import apply_physical_limits
+from energy_forecast.postprocess import finalise
 from energy_forecast.split import walk_forward
 
 log = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ def _models_for(cfg: Config, target: str, override: list[str] | None) -> list[st
     if override:
         return [m for m in override if not (m == "tso_forecast" and target == cfg["targets"]["price"])]
     key = "price" if target == cfg["targets"]["price"] else "production"
-    return cfg["models"][key]
+    return [m for m in cfg["models"][key] if m != "elia_11am" or target in ELIA_COLUMN]
 
 
 def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None, models: list[str] | None = None,
@@ -89,7 +90,9 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
             for fold in folds:
                 model = get_model(name, target, Xm.columns, random_state=cfg["random_state"])
                 model.fit(Xm.loc[fold.train_idx], y.loc[fold.train_idx])
-                p = apply_physical_limits(pd.Series(model.predict(Xm.loc[fold.test_idx]), index=fold.test_idx), target)
+                Xt = Xm.loc[fold.test_idx]
+                p = finalise(pd.Series(model.predict(Xt), index=fold.test_idx), Xt, target, name,
+                             cfg["models"].get("elia_average"))
                 p_all.append(p)
                 yt = y.loc[fold.test_idx]
                 fold_rows.append({"run_id": run_id, "target": target, "model": name, "fold": fold.name,
@@ -118,22 +121,27 @@ def run_backtest(cfg: Config, df: pd.DataFrame, targets: list[str] | None = None
         periods_df.to_csv(reports / PERIOD_CSV, index=False)
     else:
         (reports / PERIOD_CSV).unlink(missing_ok=True)   # never leave the split of an older run
-    (reports / "leaderboard.md").write_text(_board_md(board, run_id, data_tag, candidate_families), encoding="utf-8")
+    (reports / "leaderboard.md").write_text(_board_md(board, run_id, data_tag, candidate_families, cfg["models"].get("elia_average")), encoding="utf-8")
     extra = {"candidates": list(candidate_families)} if candidate_families else {}
     with open(reports / "experiments.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps({"run_id": run_id, "utc": datetime.now(timezone.utc).isoformat(), "data": data_tag,
                             "folds": len(folds), "first_test_month": bt["first_test_month"], **extra,
+                            "elia_average": cfg["models"].get("elia_average") or {},
                             **provenance(df, cfg["random_state"]),
                             "leaderboard": board.round(4).to_dict(orient="records")}) + "\n")
     return board
 
 
-def _board_md(board: pd.DataFrame, run_id: str, data_tag: str, candidates: list[str] | None = None) -> str:
+def _board_md(board: pd.DataFrame, run_id: str, data_tag: str, candidates: list[str] | None = None,
+              elia_average: dict | None = None) -> str:
     lines = [f"# Backtest leaderboard — run `{run_id}` (data: {data_tag})", "",
              ("Walk-forward, expanding window, monthly folds. Lower MAE/RMSE/rMAE is better; "
               "rMAE < 1 means the model beats the weekly seasonal-naive baseline."), ""]
     if candidates:
         lines += [f"Candidate feature families (T45, ablation): {', '.join(candidates)}", ""]
+    if elia_average:
+        lines += ["Averaged with Elia's 11AM forecast, except the baselines (D-38). Elia's share: "
+                  + ", ".join(f"{t} {w}" for t, w in elia_average.items()), ""]
     for target, g in board.groupby("target", sort=False):
         lines += [f"## {target}", "", "| model | MAE | RMSE | rMAE | sMAPE % | DirAcc | PeakHit |", "|---|---|---|---|---|---|---|"]
         for _, r in g.iterrows():

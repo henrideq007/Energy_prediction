@@ -121,6 +121,23 @@ def test_live_solar_is_zero_at_night(live):
     assert out["gen_solar_pred"].max() > 0 and (out["gen_total_pred"] > 0).all()
 
 
+def test_live_wind_and_solar_are_averaged_with_elia_and_nothing_else_is(cfg, live, data):
+    averaged, _ = live()
+    payload = json.loads((cfg.path("forecasts_dir") / f"forecast_{DAY}.json").read_text())
+    assert payload["elia_average"] == {"gen_wind": 0.5, "gen_solar": 0.5}
+    cfg.raw["models"]["elia_average"] = {}
+    alone, _ = live()
+    for target, column in zip(("gen_wind", "gen_solar"), ELIA_11H):
+        elia = data[column].reindex(averaged.index.tz_convert("UTC")).to_numpy()
+        light = ~is_dark(averaged.index) if target == "gen_solar" else np.full(24, True)
+        np.testing.assert_allclose(averaged[f"{target}_pred"][light], ((alone[f"{target}_pred"] + elia) / 2)[light])
+        np.testing.assert_allclose(averaged[f"{target}_elia"], elia)
+        np.testing.assert_allclose(averaged[f"{target}_own"], alone[f"{target}_pred"])
+    assert not any(c.endswith("_own") for c in alone)
+    for target in ("price_da", "gen_total"):
+        np.testing.assert_allclose(averaged[f"{target}_pred"], alone[f"{target}_pred"])
+
+
 @pytest.mark.parametrize("column", [*ELIA_11H, "load_forecast", "w_brussels_temperature_2m", "price_da_FR"])
 def test_missing_input_stops_the_run(cfg, live, data, column):
     with pytest.raises(LiveForecastError, match=column):
@@ -272,7 +289,7 @@ def test_missing_model_is_refused(cfg, live):
 
 
 def test_pick_best_skips_the_tso_forecast(cfg):
-    pd.DataFrame({"target": ["gen_solar"] * 3, "model": ["tso_forecast", "ridge", "lightgbm"], "MAE": [168, 222, 175]}
+    pd.DataFrame({"target": ["gen_solar"] * 4, "model": ["tso_forecast", "elia_11am", "ridge", "lightgbm"], "MAE": [168, 170, 222, 175]}
                  ).to_csv(cfg.path("reports_dir") / "leaderboard.csv", index=False)
     assert pick_best(cfg, "gen_solar") == "lightgbm"
 
@@ -420,3 +437,12 @@ def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch
     known.loc[known.index >= pd.Timestamp("2024-08-19", tz=TZ), "nb_FR_load_fc"] = np.nan
     with pytest.raises(LiveForecastError, match="nb_FR_load_fc_lag24"):
         predict.predict_from_frame(cfg, known, DAY, strict=True)
+
+
+def test_data_without_elia_columns_still_gives_a_forecast(cfg, data):
+    """The `demo` command: synthetic data, no Elia series, nothing to average with."""
+    df = data.drop(columns=ELIA_11H)
+    train_final(cfg, df.loc[: "2024-08-10"], model_override="ridge")
+    out = predict.predict_from_frame(cfg, df, DAY)
+    assert out["gen_wind_elia"].isna().all()
+    np.testing.assert_allclose(out["gen_wind_pred"], out["gen_wind_own"])

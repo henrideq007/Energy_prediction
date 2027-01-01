@@ -98,6 +98,9 @@ The default feature `price_da_lag24` is still affected (1 h/year) — follow-up,
    Every forecast then goes through `postprocess.apply_physical_limits`, the same in the backtest and live (D-37): production
    is never negative, and `gen_solar` is 0 in the hours when the sun stays below the horizon (position of the sun computed
    for the middle of Belgium, no data needed). `gen_total` is forecast by its own model and is not touched.
+   Before that, wind and solar are averaged 50/50 with Elia's 11AM forecast (`models.elia_average`, D-38). With the observed weather of the
+   backtest this makes wind look slightly worse (207 → 216 MW); with real weather forecasts it is better (262 → 249 with ECMWF, 288 → 252 with GFS).
+   The baseline `elia_11am` is Elia's forecast alone: a yardstick for wind and solar, never trained nor averaged.
 6. **Evaluate** — MAE (primary), RMSE, sMAPE, rMAE vs weekly naive, direction accuracy (hour-to-hour price moves), peak-hour hit rate.
    The backtest also splits them by market period (`split.backtest.periods`, `backtest_period_metrics.csv`), with the
    bias and the MAE as % of the mean level; `energy-forecast periods` redoes the split from saved predictions.
@@ -135,7 +138,7 @@ datasets (`docs/DATA_SOURCES.md`).
   no higher than the worst month, from 7 scored days on. It is a reading aid, not a statistical test.
 
 Check on past forecasts: `python scripts/replay_live_accuracy.py --predictions DIR` writes the predictions of a backtest (365 days,
-run `20261225-0853-b5c8`) as live files, scores them against `dataset.parquet` and stops unless MAE and rMAE equal the leaderboard.
+run `20261225-0853-b5c8`; since D-38 wind and solar have their own runs, named in `reports/leaderboard.md`) as live files, scores them against `dataset.parquet` and stops unless MAE and rMAE equal the leaderboard.
 
 **EDA (T11).** `python scripts/run_eda.py` runs the descriptive analysis in `src/energy_forecast/eda.py`
 on `dataset_clean.parquet` (in Europe/Brussels local time) and writes `reports/eda/eda_summary.md`
@@ -150,7 +153,10 @@ mentions remain baseline-only (D-16/D-29), and any driver it suggests still need
 
 ## 4. Known limitations / honesty notes
 
-- **Weather in backtests**: the ERA5 archive is *observed* weather, better than any real forecast → backtest slightly optimistic. Switch `weather.source: historical_forecast` (archived forecasts, ~2022+) for a realistic run.
+- **Weather in backtests**: the ERA5 archive is *observed* weather, while the live job reads a forecast. Measured with archived forecasts (ECMWF and
+  GFS, Nov 2025 - Oct 2026): MAE +0 to 2% for the price, +1 to 2% for total production, +7 to 12% for solar, **+27 to 39% for wind** (207 → 262-288 MW, so
+  no longer better than Elia's 11:00 forecast, 255). Read the wind and solar leaderboard as optimistic, and expect live scores above it.
+  `reports/weather_forecast_cost/README.md`.
 - **Regime changes**: the 2021-2023 energy crisis and the Belgian nuclear phase-down (several reactors closed 2022-2025; Doel 4 & Tihange 3 extended) change price dynamics. Consider training from 2023+ or adding regime features.
 - **15-min MTU**: since Oct 2025, intra-hour price shape is lost by hourly averaging. Possible extension: predict 96 quarter-hours.
 - **EUA carbon**: no free API → manual CSV for now.
