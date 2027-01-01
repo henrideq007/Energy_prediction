@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Mapping
 from datetime import date
 
@@ -27,7 +28,7 @@ from energy_forecast.postprocess import apply_physical_limits, elia_values, fina
 from energy_forecast.validation import clean_and_validate
 
 log = logging.getLogger(__name__)
-NEIGHBOUR_PREFIX = "nb_"
+NEIGHBOUR_FORECAST = re.compile(r"^nb_.+_(load_fc|fc_.+)$")   # family `nb_fc`, not the neighbours' actual values
 NEIGHBOUR_FILL_WEEKS = 2   # a missing neighbour forecast is replaced by one at most this old (D-39)
 HISTORY_DAYS = 35  # enough for 28-day rolling price features + weekly lags
 
@@ -124,9 +125,11 @@ def _features(cfg: Config, clean: pd.DataFrame) -> pd.DataFrame:
 
 
 def fill_neighbour_gaps(df: pd.DataFrame, weeks: int = NEIGHBOUR_FILL_WEEKS) -> pd.DataFrame:
-    """Missing neighbour values replaced by the value 1, then 2, ... weeks earlier. Older data only: no leakage."""
+    """Missing neighbour forecasts replaced by the one 1, then 2, ... weeks earlier. Older data only: no leakage.
+
+    Weeks are 168 h: in the week after a clock change the replacement is one local hour off."""
     out = df.copy()
-    for c in (c for c in df.columns if c.startswith(NEIGHBOUR_PREFIX)):
+    for c in (c for c in df.columns if NEIGHBOUR_FORECAST.match(c)):
         for w in range(1, weeks + 1):
             out[c] = out[c].fillna(df[c].shift(168 * w))
     return out
@@ -154,7 +157,7 @@ def predict_from_frame(cfg: Config, df: pd.DataFrame, day: date, strict: bool = 
         raise ValueError(f"No feature rows for {day} — is the dataset long enough?")
     gaps = missing_inputs(rows.reindex(hours), df, bundles, tz)
     estimated = []
-    neighbour_gaps = {c: n for c, n in gaps.items() if c.startswith(NEIGHBOUR_PREFIX)}
+    neighbour_gaps = {c: n for c, n in gaps.items() if NEIGHBOUR_FORECAST.match(c)}
     if strict and neighbour_gaps:
         rows = _features(cfg, fill_neighbour_gaps(clean)).reindex(rows.index)
         gaps = missing_inputs(rows.reindex(hours), df, bundles, tz)

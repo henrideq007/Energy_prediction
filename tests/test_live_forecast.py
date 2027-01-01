@@ -441,7 +441,7 @@ def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch
 
 def test_neighbour_gaps_are_filled_from_the_latest_earlier_week_only():
     idx = pd.date_range("2026-12-01", periods=24 * 28, freq="1h", tz="UTC")
-    df = pd.DataFrame({"nb_FR_load_fc": np.arange(len(idx), dtype=float), "load_forecast": 1.0}, index=idx)
+    df = pd.DataFrame({"nb_FR_load_fc": np.arange(len(idx), dtype=float), "load_forecast": 1.0, "nb_FR_load_actual": 1.0}, index=idx)
     full = df.copy()
     df.iloc[-24:] = np.nan                       # last day: a week earlier is known
     df.iloc[-24 * 8:-24 * 8 + 12, 0] = np.nan    # except its first 12 hours: two weeks earlier
@@ -450,6 +450,7 @@ def test_neighbour_gaps_are_filled_from_the_latest_earlier_week_only():
     assert (lag.iloc[-24:-12] == 336).all() and (lag.iloc[-12:] == 168).all()
     assert (lag.iloc[-24 * 8:-24 * 8 + 12] == 168).all() and (lag.drop(lag.index[-24:]).drop(lag.index[-24 * 8:-24 * 8 + 12]) == 0).all()
     assert out["load_forecast"].isna().sum() == 24                        # Belgian inputs are never estimated
+    assert out["nb_FR_load_actual"].isna().sum() == 24                    # nor what really happened abroad
     df["nb_FR_load_fc"] = full["nb_FR_load_fc"].where(idx < idx[-24 * 15])
     assert predict.fill_neighbour_gaps(df)["nb_FR_load_fc"].iloc[-24:].isna().all()    # older than two weeks: stays missing
 

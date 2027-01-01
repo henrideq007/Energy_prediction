@@ -1,0 +1,13 @@
+case,MAE,change,bias,months_worse,worst_month,inside,width
+normal inputs,16.42,0.0,-2.828,0,0.0,0.655,37.626
+"1 January gap (Germany, previous day): week before",16.416,-0.005,-2.794,6,0.097,0.657,37.708
+1 January gap: left blank,16.502,0.082,-2.685,7,0.453,0.692,39.764
+1 January gap seen 7 days later: week before,16.465,0.045,-2.825,8,0.148,0.657,37.662
+"all of DE_LU, previous day: week before",16.438,0.017,-2.848,7,0.25,0.662,38.006
+"all of FR, previous day: week before",16.423,0.002,-2.885,5,0.332,0.658,37.721
+"all of NL, previous day: week before",16.414,-0.006,-2.868,6,0.115,0.66,37.787
+"all countries, previous day: week before",16.494,0.073,-2.95,6,0.942,0.666,38.143
+"all countries, previous day: left blank",17.455,1.034,4.62,9,4.96,0.723,43.034
+"all countries, both lags: two weeks before",16.825,0.404,-3.172,11,1.335,0.664,38.385
+"all countries, both lags: left blank",19.015,2.595,6.318,10,7.578,0.774,48.782
+model trained without neighbour forecasts,16.798,0.377,-2.947,10,0.994,,
