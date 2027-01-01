@@ -1,0 +1,55 @@
+# Phase 5: tell Henri when a day ends up without a live forecast.
+#
+# Looks at the release "forecasts" after 12:10 Brussels, when tomorrow's forecast can no longer be made. If it is not
+# there, opens one GitHub issue assigned to Henri, with the reason; GitHub then sends the usual notification.
+# Rules: scripts/missing_forecast.py. Never touches the forecasts or daily-forecast.yml.
+#
+# Starts after every run of the forecast job, and on its own schedule for the days GitHub starts no run of that job.
+# GitHub starts scheduled runs late, hence several lines. A start between 11:00 and 12:10 waits when tomorrow's
+# forecast is not there yet.
+# Silent while DAILY_FORECAST_ENABLED is not "true": the forecast is then off on purpose. Switched back on in the
+# afternoon, it may report the one or two days that were off.
+# To see that a warning reaches you: Actions > Missing forecast > Run workflow, tick "test".
+name: Missing forecast
+
+on:
+  workflow_run:
+    workflows: [Daily forecast]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Open a test issue, to see that the warning arrives
+        type: boolean
+        default: false
+  schedule:   # UTC; Brussels is one hour ahead in winter, two in summer
+    - cron: "19 10 * * *"
+    - cron: "19 11 * * *"
+    - cron: "19 12 * * *"
+    - cron: "19 14 * * *"
+    - cron: "19 17 * * *"
+    - cron: "19 20 * * *"
+
+permissions:
+  contents: read      # the script, the release "forecasts"
+  actions: read       # the runs of the forecast job
+  checks: read        # the reason they gave
+  issues: write       # the warning
+
+concurrency:          # one at a time, so that a day is not reported twice
+  group: missing-forecast${{ inputs.test && '-test' || '' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: ${{ vars.DAILY_FORECAST_ENABLED == 'true' || inputs.test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # up to 70 minutes of waiting
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/missing_forecast.py ${{ inputs.test && '--test' || '' }}

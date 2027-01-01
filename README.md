@@ -76,6 +76,7 @@ VS Code: open the folder, accept the recommended extensions, select the `.venv` 
 | Publication-time log of D-1 TSO forecasts (D-16) → release `pubtimes` | `.github/workflows/publication-times.yml` | 10:30 to 12:20 Brussels, daily |
 | Live forecast for tomorrow → release `forecasts` | `.github/workflows/daily-forecast.yml` | 11:11 to 11:41 Brussels, off until `DAILY_FORECAST_ENABLED=true` |
 | Live forecast against what really happened → release `live-accuracy` | `.github/workflows/live-accuracy.yml` | several times a day, once a live forecast exists |
+| GitHub issue to Henri when a day has no live forecast | `.github/workflows/missing-forecast.yml` | after 12:10 Brussels, daily |
 | Merge of Claude's tested pull requests | `.github/workflows/auto-merge.yml` | after each CI run |
 | Project development (one Notion task → one PR) | Claude Code agents: `CLAUDE.md`, `.claude/agents/`, `.claude/skills/next-task`, rules in `docs/agent/RUNBOOK.md` | nightly scheduled task ([`docs/agent/SCHEDULED_TASK.md`](docs/agent/SCHEDULED_TASK.md)) |
 

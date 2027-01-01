@@ -80,6 +80,8 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
 
 - **Live accuracy (2026-12-28):** `energy-forecast score` + `live-accuracy.yml` (Henri approved the job, 2026-12-28) compare issued
   forecasts with ENTSO-E values → release `live-accuracy`. First price day scored on 29 Dec (30 Dec: MAE 12.0); no production day scored yet.
+- **Missing forecast warning (2026-12-30, active once Henri merges):** `missing-forecast.yml` + `scripts/missing_forecast.py` open one
+  GitHub issue assigned to Henri when a day has no file in the release `forecasts` after 12:10 Brussels, with the job's own reason.
 - **Dashboard (T24, 2026-12-30):** `dashboard/` (Streamlit) shows the releases `forecasts` and `live-accuracy`; it computes no score itself.
   Own `requirements.txt`, so CI (which does not install streamlit) skips the 3 page tests: run them locally after a change. Online (Henri's Streamlit account,
   redeploys from `main`): https://energyprediction-hpcqjfwasvj2fmlmevjcey.streamlit.app/
