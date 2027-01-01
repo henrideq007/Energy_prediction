@@ -120,8 +120,12 @@ The daily job tries at 11:11, 11:26 and 11:41. A retry keeps the ENTSO-E series 
 
 `--off-schedule` skips only the time check, for tests, and saves under `forecast_<D>_off_schedule.*`.
 The live run downloads the neighbour forecasts (D-33) and no other candidate source (D-24). Because of the rule above, a
-missing neighbour or Elia value also stops the price forecast: in 2026 to 20 December, 4 days had such a gap after cleaning, which
-would have stopped 7 of 354 forecasts through the 24, 48 and 168 h lags. Measured wind for D-2 has a single source, `ods031`, refreshed
+missing neighbour or Elia value also stopped the price forecast: in 2026 to 20 December, 4 days had such a gap after cleaning, which
+would have stopped 7 of 354 forecasts through the 24, 48 and 168 h lags. It happened on 1 January 2027 (no forecast for 2 January):
+ENTSO-E had no German load, solar and total generation forecast for that day. Since D-39, a missing **neighbour** forecast is replaced
+by the one for the same hour a week earlier, or two weeks if that one is missing too; the forecast file lists these inputs in
+`estimated_inputs`. Without a value in those two weeks the run still refuses, as it does for every other input.
+Measured cost: `reports/missing_neighbours/README.md`. Measured wind for D-2 has a single source, `ods031`, refreshed
 in the morning: a late refresh also stops the forecast. The week-ahead and latest day-ahead wind of D-1 come from `ods086` live but
 from `ods031` in training; whether the two agree has not been checked. Wind and solar for D come from Elia's near-real-time
 datasets (`docs/DATA_SOURCES.md`).

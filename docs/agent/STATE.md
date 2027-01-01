@@ -3,7 +3,7 @@
 > Read at the start of every run. Rewrite the "Current" sections at the end of every run.
 > Keep it short (< 80 lines). History goes to `docs/agent/journal/`, not here.
 
-_Last updated: 2026-12-30 by agent (live results dashboard; year-end gas and weather caches; winter solar bias tested; price bias tested; cost of weather forecast errors)_
+_Last updated: 2027-01-01 by agent (missing neighbour forecasts; live results dashboard; year-end gas and weather caches; winter solar bias tested; price bias tested; cost of weather forecast errors)_
 
 ## Current phase
 **Phase 3 — Features & split: started.** T45 (candidate publication lags) on main via PR #8 (2026-11-28); D-30
@@ -71,6 +71,9 @@ Phase 1 still open on one exit criterion: publication times (pubtimes log ready,
   **Live since 29 Dec 2026** (`DAILY_FORECAST_ENABLED`): issued at 11:26 on 29 Dec and 11:22 on 30 Dec, first try. ENTSO-E
   takes 11-15 minutes, so a retry keeps the complete ENTSO-E downloads (`_cached_fetch(live=True)`). Elia is read last on
   purpose: tomorrow's solar appears between 11:05 and 11:20 on some days.
+- **Missing neighbour forecasts (D-39, Proposed, 2027-01-01):** no forecast was issued for 2 January because ENTSO-E had no German load, solar and total
+  generation forecast for 1 January. `predict` now reuses the same hour a week (or two) earlier and says so in `estimated_inputs`
+  (`reports/missing_neighbours/README.md`). The daily job checks out `main` when it starts, from 06:00: a fix must be merged before.
 - **Automatic merging (2026-12-25, PR #16):** `auto-merge.yml` merges ready `claude/*` and `agent/*` PRs minutes after CI passes.
   Open a PR as a draft until its review is done. Waiting for Henri: workflows, agent rules, `config/config.yaml`,
   `docs/DECISIONS.md`, label `hold`. Conflict or red tests: one comment on the PR, then merge main in and push.

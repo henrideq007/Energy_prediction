@@ -88,6 +88,8 @@ def test_unusual_forecasts_are_flagged():
     assert ld.forecast_notes(p, "price_da") == [] == ld.forecast_notes(None, "price_da")
     spare = {**p, "fallback": "no gas", "range_calibrated": False, "generated_utc": "2026-12-29T11:30:00+00:00"}
     assert len(ld.forecast_notes(spare, "price_da")) == 3 and len(ld.forecast_notes(spare, "gen_wind")) == 2
+    gap = {**p, "estimated_inputs": ["nb_DE_LU_load_fc_lag24"]}
+    assert "neighbouring" in ld.forecast_notes(gap, "price_da")[0] and ld.forecast_notes(gap, "gen_wind") == []
 
 
 def test_issue_hour_matches_the_config():

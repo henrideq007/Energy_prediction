@@ -36,14 +36,14 @@ def local_hours(day):
     return pd.date_range(d.tz_localize(TZ), (d + pd.Timedelta(days=1)).tz_localize(TZ), freq="1h", inclusive="left")
 
 
-def issue(cfg, truth, day, at="11:12", error=ERROR, name=None):
+def issue(cfg, truth, day, at="11:12", error=ERROR, name=None, estimated=()):
     """Write the file `predict` would have written on D-1 at `at`."""
     hours = local_hours(day)
     out = pd.DataFrame({f"{t}_pred": truth[t].reindex(hours).to_numpy() + error for t in TARGETS}, index=hours)
     out["price_da_p10"], out["price_da_p90"] = out["price_da_pred"] - 10, out["price_da_pred"] + 10
     out.index.name = "delivery_hour_local"
     eve = pd.Timestamp(f"{pd.Timestamp(day).date() - pd.Timedelta(days=1)} {at}", tz=TZ)
-    payload = {"delivery_day": day, "generated_utc": eve.tz_convert("UTC").isoformat(), "fallback": None,
+    payload = {"delivery_day": day, "generated_utc": eve.tz_convert("UTC").isoformat(), "fallback": None, "estimated_inputs": list(estimated),
                "hours": json.loads(out.reset_index().to_json(orient="records", date_format="iso"))}
     (cfg.path("forecasts_dir") / (name or f"forecast_{day}.json")).write_text(json.dumps(payload))
 
@@ -66,6 +66,15 @@ def days(cfg):
 
 def test_nothing_to_score_without_a_forecast(cfg, truth):
     assert la.run(cfg, at("2026-12-30 15:00"), source(truth)) is None
+
+
+def test_days_with_estimated_neighbour_forecasts_are_listed_and_counted(cfg, truth):
+    issue(cfg, truth, "2026-12-30")
+    assert "neighbour forecasts" not in la.run(cfg, at("2026-12-31 15:00"), source(truth))
+    issue(cfg, truth, "2026-12-31", estimated=["nb_DE_LU_load_fc_lag24"])
+    text = la.run(cfg, at("2027-01-01 15:00"), source(truth))
+    assert "missing neighbour forecasts, counted: 2026-12-31." in text
+    assert "2 forecast(s) issued on time" in text
 
 
 def test_known_error_and_baselines(cfg, truth):
