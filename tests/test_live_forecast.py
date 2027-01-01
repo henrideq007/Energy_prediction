@@ -422,7 +422,7 @@ def test_24h_lag_is_excused_only_on_the_last_hour_of_the_25_hour_day():
 
 
 def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch):
-    """D-33: trained and live matrices agree, a hole in an adopted input stops the run, production models ignore them."""
+    """D-33: trained and live matrices agree, a hole in an adopted Elia input stops the run, production models ignore them."""
     df = data.assign(nb_FR_load_fc=data["load_forecast"] * 5, elia_wind_measured=data["gen_wind"])
     bundles = {}
     for target in cfg.all_targets:
@@ -434,9 +434,60 @@ def test_adopted_families_reach_the_live_price_model_only(cfg, data, monkeypatch
 
     known = as_known_at_issue(df)
     assert len(predict.predict_from_frame(cfg, known, DAY, strict=True)) == 24
-    known.loc[known.index >= pd.Timestamp("2024-08-19", tz=TZ), "nb_FR_load_fc"] = np.nan
-    with pytest.raises(LiveForecastError, match="nb_FR_load_fc_lag24"):
+    known.loc[known.index >= pd.Timestamp("2024-08-18", tz=TZ), "elia_wind_measured"] = np.nan
+    with pytest.raises(LiveForecastError, match="elia_wind_measured_lag48"):
         predict.predict_from_frame(cfg, known, DAY, strict=True)
+
+
+def test_neighbour_gaps_are_filled_from_the_latest_earlier_week_only():
+    idx = pd.date_range("2026-12-01", periods=24 * 28, freq="1h", tz="UTC")
+    df = pd.DataFrame({"nb_FR_load_fc": np.arange(len(idx), dtype=float), "load_forecast": 1.0, "nb_FR_load_actual": 1.0}, index=idx)
+    full = df.copy()
+    df.iloc[-24:] = np.nan                       # last day: a week earlier is known
+    df.iloc[-24 * 8:-24 * 8 + 12, 0] = np.nan    # except its first 12 hours: two weeks earlier
+    out = predict.fill_neighbour_gaps(df)
+    lag = full["nb_FR_load_fc"] - out["nb_FR_load_fc"]
+    assert (lag.iloc[-24:-12] == 336).all() and (lag.iloc[-12:] == 168).all()
+    assert (lag.iloc[-24 * 8:-24 * 8 + 12] == 168).all() and (lag.drop(lag.index[-24:]).drop(lag.index[-24 * 8:-24 * 8 + 12]) == 0).all()
+    assert out["load_forecast"].isna().sum() == 24                        # Belgian inputs are never estimated
+    assert out["nb_FR_load_actual"].isna().sum() == 24                    # nor what really happened abroad
+    df["nb_FR_load_fc"] = full["nb_FR_load_fc"].where(idx < idx[-24 * 15])
+    assert predict.fill_neighbour_gaps(df)["nb_FR_load_fc"].iloc[-24:].isna().all()    # older than two weeks: stays missing
+
+
+@pytest.mark.parametrize("gap_day, feature", [("2024-08-19", "lag24"), ("2024-08-13", "lag168")])
+def test_unpublished_neighbour_forecast_does_not_stop_the_run(cfg, live, data, monkeypatch, gap_day, feature):
+    """D-39, 1 January 2027: the German forecasts were never published, no other input was missing."""
+    from energy_forecast import train
+    full_size = train.get_model
+    monkeypatch.setattr(train, "get_model", lambda name, *a, **k: full_size(name, *a, **k).set_params(
+        **({} if name == "ridge" else {"n_estimators": 5})))
+    col, midnight = "nb_DE_LU_load_fc", pd.Timestamp(gap_day, tz=TZ)
+    df = data.assign(**{col: data["load_forecast"] * 5 + data["price_da"] * 50})
+    train_final(cfg, df.loc[:"2024-08-10"], targets=["price_da"], model_override="ridge")
+    path = cfg.path("forecasts_dir") / f"forecast_{DAY}.json"
+    complete = as_known_at_issue(df)
+    normal = live(df=complete)[0]
+    assert json.loads(path.read_text())["estimated_inputs"] == []
+
+    gap = (complete.index >= midnight) & (complete.index < midnight + pd.Timedelta(days=1))
+    known, by_hand = complete.copy(), complete.copy()
+    known.loc[gap, col] = np.nan
+    by_hand.loc[gap, col] = complete[col].shift(168)[gap]
+    out, payload = live(df=known)[0], json.loads(path.read_text())
+    assert payload["estimated_inputs"] == [f"{col}_{feature}"] and payload["fallback"] is None
+    pd.testing.assert_frame_equal(out, live(df=by_hand)[0], check_exact=False)
+    assert not np.allclose(out["price_da_pred"], normal["price_da_pred"])
+    for t in ("gen_total", "gen_wind", "gen_solar"):
+        np.testing.assert_allclose(out[f"{t}_pred"], normal[f"{t}_pred"])
+
+    gas = live(df=known.assign(ttf_gas=np.nan))[0]                       # both gaps on the same day
+    assert np.isfinite(gas["price_da_pred"]).all() and "ttf_gas" in gas.attrs["fallback"]
+    assert gas.attrs["estimated_inputs"] == [f"{col}_{feature}"]
+    with pytest.raises(LiveForecastError, match="1 input.*price_da_FR_lag24"):      # any other hole still stops it
+        live(df=known.assign(price_da_FR=known["price_da_FR"].where(known.index < pd.Timestamp("2024-08-19", tz=TZ))))
+    with pytest.raises(LiveForecastError, match=f"{col}_lag24"):                    # nothing recent to reuse
+        live(df=known.drop(columns=col))
 
 
 def test_data_without_elia_columns_still_gives_a_forecast(cfg, data):

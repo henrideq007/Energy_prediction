@@ -59,7 +59,7 @@ def load_forecasts(cfg: Config, folder: Path) -> tuple[pd.DataFrame, pd.DataFram
         issued = pd.Timestamp(payload["generated_utc"])
         start, end = issue_window(cfg, date.fromisoformat(day))
         issues.append({"delivery_day": day, "issued": issued.tz_convert(cfg.tz), "on_time": start <= issued < end,
-                       "fallback": bool(payload.get("fallback"))})
+                       "fallback": bool(payload.get("fallback")), "gaps": bool(payload.get("estimated_inputs"))})
         rows = pd.DataFrame(payload["hours"])
         hour = pd.to_datetime(rows["delivery_hour_local"], utc=True)
         for t in cfg.all_targets:
@@ -220,6 +220,9 @@ def report(cfg: Config, scored: pd.DataFrame, days: pd.DataFrame, issues: pd.Dat
     spare = on_time.loc[on_time["fallback"], "delivery_day"]
     if len(spare):
         lines.append(f"- Made without gas and carbon prices (fallback models), counted: {', '.join(spare)}.")
+    gaps = on_time.loc[on_time["gaps"], "delivery_day"]
+    if len(gaps):
+        lines.append(f"- Price made with an earlier week's values for missing neighbour forecasts, counted: {', '.join(gaps)}.")
     if scored.empty:
         return "\n".join([*lines, "", "No complete day to score yet."]) + "\n"
 

@@ -88,6 +88,8 @@ def forecast_notes(payload: dict | None, target: str) -> list[str]:
         notes.append(f"Issued on {issued:%d %b at %H:%M}, outside the 11:00 to 12:00 window: this day is not scored.")
     if payload.get("fallback"):
         notes.append("Gas or carbon prices were missing that morning: made with the fallback models, which do without them.")
+    if target == "price_da" and payload.get("estimated_inputs"):
+        notes.append("Some forecasts of neighbouring countries were missing: the price model used those of an earlier week.")
     if target == "price_da" and not payload.get("range_calibrated"):
         notes.append("The P10 to P90 range of this day was not calibrated: it is too narrow.")
     return notes
